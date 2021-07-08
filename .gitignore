@@ -1,0 +1,7 @@
+/target/
+/node_modules/
+/web/dist/
+/loom.db*
+/.local/
+/dist/
+__pycache__/

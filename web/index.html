@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Citation Loom</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#query">Skip to search</a>
+  <header class="site-header">
+    <div class="frame topbar">
+      <a class="brand" href="/" aria-label="Citation Loom home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Citation Loom</span>
+      </a>
+      <nav aria-label="Workspace">
+        <button type="button" id="search-tab" class="nav-button active" aria-current="page">Search</button>
+        <button type="button" id="library-tab" class="nav-button">Reading list <span class="nav-count" id="saved-count">0</span></button>
+      </nav>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="search-panel" aria-labelledby="main-heading">
+      <h1 id="main-heading">Follow the literature.</h1>
+      <p class="lede">Search research papers, trace citations, and see how the record changes over time.</p>
+      <form id="search" role="search">
+        <div class="search-line">
+          <label class="visually-hidden" for="query">Search papers</label>
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="query" name="q" type="search" placeholder="Search by topic, title, author, or DOI" maxlength="1024" autocomplete="off">
+          <button class="primary" type="submit">Search <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="search-footer">
+          <div class="examples" aria-label="Example searches">
+            <span>Try</span><button type="button" data-example='"city analogues"'>City analogues</button><button type="button" data-example='"urban heat"'>Urban heat</button><button type="button" data-example='arxiv OR retrieval'>Research methods</button>
+          </div>
+          <details class="query-help">
+            <summary>Query syntax</summary>
+            <div><code>"tree canopy"</code>, <code>author:"Jean-François Bastin"</code>, <code>year:2019..2021</code>, <code>cites:10.1371/journal.pone.0217592</code>, <code>title:heat</code>, <code>~climate</code>, <code>OR</code>, <code>-term</code>.</div>
+          </details>
+        </div>
+      </form>
+    </section>
+    <div class="workspace" id="workspace">
+      <aside class="refine" aria-label="Search filters">
+        <div class="aside-title"><h2>Filters</h2><button class="text-button" type="button" id="reset-filters">Reset</button></div>
+        <div class="filter-block">
+          <label for="as-of">Record date</label>
+          <input id="as-of" type="date">
+          <button type="button" id="latest" class="text-button">Use current records</button>
+        </div>
+        <div class="filter-block">
+          <label for="subject">Discipline</label>
+          <select id="subject"><option value="">All disciplines</option></select>
+        </div>
+        <div class="filter-block">
+          <label for="source">Source</label>
+          <select id="source"><option value="">All providers</option></select>
+        </div>
+        <div class="filter-block toggle-block">
+          <label for="open-only"><input id="open-only" type="checkbox"> Open access only</label>
+        </div>
+        <div class="collection" id="collection"></div>
+      </aside>
+      <section class="results" aria-labelledby="results-title">
+        <div class="results-top">
+          <div><h2 id="results-title">Papers</h2><p id="status" role="status" aria-live="polite">Loading records…</p></div>
+          <label class="rank-label" for="rank"><span>Rank by</span>
+            <select id="rank"><option value="hybrid">Relevance</option><option value="bm25">BM25</option><option value="metadata">Metadata only</option></select>
+          </label>
+        </div>
+        <div id="error" class="notice error" role="alert" hidden></div>
+        <div id="suggestions" class="notice" hidden></div>
+        <div id="results" aria-busy="true"></div>
+        <div class="pager" id="pager" hidden><button id="previous" type="button">Previous</button><span id="page-count"></span><button id="next" type="button">Next</button></div>
+      </section>
+      <aside class="inspector" id="inspector" aria-labelledby="inspector-title">
+        <div class="inspector-empty"><div class="inspect-icon" aria-hidden="true">↗</div><h2 id="inspector-title">Paper details</h2><p>Open a result to inspect matches, source receipts, and citation links.</p></div>
+      </aside>
+    </div>
+    <section id="library" class="library" hidden aria-labelledby="library-title">
+      <div class="results-top"><div><h2 id="library-title">Reading list</h2><p id="library-status" role="status"></p></div>
+        <div class="library-actions"><button id="export-bib" type="button">Export BibTeX</button><button id="export-json" type="button">Export paper set</button></div>
+      </div>
+      <div id="library-items"></div><div id="library-error" class="notice error" role="alert" hidden></div>
+    </section>
+  </main>
+</body>
+</html>

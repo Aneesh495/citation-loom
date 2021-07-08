@@ -1,0 +1,274 @@
+use crate::identity::normalized;
+use crate::model::{canonical_id, Error, Result};
+use crate::segment::{tokens, TEXT, TITLE};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "snake_case")]
+pub enum Rank {
+    #[default]
+    Hybrid,
+    Bm25,
+    Metadata,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Atom {
+    Text {
+        terms: Vec<String>,
+        field: Option<usize>,
+        expand: bool,
+        phrase: bool,
+    },
+    Facet(String),
+    Years(u16, u16),
+    Doi(String),
+    Cites(String),
+    CitedBy(String),
+    Retracted(bool),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Clause {
+    pub negative: bool,
+    pub alternatives: Vec<Atom>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Query {
+    pub clauses: Vec<Clause>,
+}
+
+fn lex(input: &str) -> Result<Vec<(String, bool)>> {
+    if input.len() > 1_024 {
+        return Err(Error::Invalid("query exceeds 1,024 bytes".into()));
+    }
+    let mut parts = Vec::new();
+    let mut part = String::new();
+    let mut in_quote = false;
+    let mut quoted = false;
+    let mut closed = false;
+    for ch in input.chars() {
+        if ch == '"' {
+            if !in_quote && (closed || !part.is_empty() && !part.ends_with(':') && part != "-") {
+                return Err(Error::Invalid(
+                    "quote must start a term or field value".into(),
+                ));
+            }
+            in_quote = !in_quote;
+            quoted = true;
+            closed = !in_quote;
+        } else if ch.is_whitespace() && !in_quote {
+            if !part.is_empty() || quoted {
+                parts.push((std::mem::take(&mut part), quoted));
+            }
+            quoted = false;
+            closed = false;
+        } else {
+            if closed {
+                return Err(Error::Invalid(
+                    "separate a quoted value with whitespace".into(),
+                ));
+            }
+            part.push(ch);
+        }
+    }
+    if in_quote {
+        return Err(Error::Invalid("unterminated quote".into()));
+    }
+    if !part.is_empty() || quoted {
+        parts.push((part, quoted));
+    }
+    if parts.len() > 40 {
+        return Err(Error::Invalid("query exceeds 40 lexical parts".into()));
+    }
+    Ok(parts)
+}
+
+fn paper_id(value: &str) -> Result<String> {
+    canonical_id(value)
+        .ok_or_else(|| Error::Invalid("expected a DOI or canonical work identifier".into()))
+}
+
+fn boolean(value: &str) -> Result<bool> {
+    value
+        .parse()
+        .map_err(|_| Error::Invalid("expected true or false".into()))
+}
+
+fn year(value: &str) -> Result<u16> {
+    if value.len() != 4 || !value.bytes().all(|b| b.is_ascii_digit()) || value == "0000" {
+        return Err(Error::Invalid("expected a four-digit year".into()));
+    }
+    value
+        .parse()
+        .map_err(|_| Error::Invalid("invalid year".into()))
+}
+
+fn atom(value: &str, quoted: bool) -> Result<Option<Atom>> {
+    let mut text = value;
+    let mut field = None;
+    if let Some((prefix, value)) = value.split_once(':') {
+        if !quoted || !prefix.contains(char::is_whitespace) {
+            match prefix {
+                "title" | "text" => {
+                    text = value;
+                    field = Some(if prefix == "title" { TITLE } else { TEXT });
+                }
+                "year" => {
+                    let bounds = value.split_once("..").unwrap_or((value, value));
+                    let (a, b) = (year(bounds.0)?, year(bounds.1)?);
+                    if a > b {
+                        return Err(Error::Invalid("year range is reversed".into()));
+                    }
+                    return Ok(Some(Atom::Years(a, b)));
+                }
+                "author" | "venue" | "subject" | "source" | "kind" => {
+                    let key = normalized(value);
+                    if key.is_empty() {
+                        return Err(Error::Invalid(format!("empty {prefix} filter")));
+                    }
+                    return Ok(Some(Atom::Facet(format!("{prefix}:{key}"))));
+                }
+                "oa" => return Ok(Some(Atom::Facet(format!("oa:{}", boolean(value)?)))),
+                "retracted" => return Ok(Some(Atom::Retracted(boolean(value)?))),
+                "doi" => return Ok(Some(Atom::Doi(paper_id(&format!("doi:{value}"))?))),
+                "cites" => return Ok(Some(Atom::Cites(paper_id(value)?))),
+                "citedby" => return Ok(Some(Atom::CitedBy(paper_id(value)?))),
+                _ if quoted => {}
+                _ => return Err(Error::Invalid(format!("unknown operator {prefix}"))),
+            }
+        }
+    }
+    let expand = !quoted && field.is_none() && text.starts_with('~');
+    let text = if expand { &text[1..] } else { text };
+    let terms: Vec<_> = tokens(text).into_iter().map(|token| token.term).collect();
+    if terms.is_empty() {
+        if field.is_some() || quoted || expand {
+            return Err(Error::Invalid("empty search term".into()));
+        }
+        return Ok(None);
+    }
+    if terms.len() > 12 || expand && terms.len() != 1 {
+        return Err(Error::Invalid(
+            "phrase limit is 12 terms and topic expansion takes one term".into(),
+        ));
+    }
+    if !quoted
+        && !expand
+        && field.is_none()
+        && terms.len() == 1
+        && matches!(
+            terms[0].as_str(),
+            "a" | "an"
+                | "the"
+                | "of"
+                | "for"
+                | "on"
+                | "and"
+                | "in"
+                | "to"
+                | "is"
+                | "what"
+                | "how"
+                | "are"
+                | "about"
+                | "papers"
+                | "research"
+        )
+    {
+        return Ok(None);
+    }
+    Ok(Some(Atom::Text {
+        terms,
+        field,
+        expand,
+        phrase: quoted,
+    }))
+}
+
+impl Query {
+    pub fn parse(input: &str) -> Result<Self> {
+        if !input.contains(char::is_whitespace) {
+            if let Some(id) = crate::model::doi_id(input) {
+                return Ok(Self {
+                    clauses: vec![Clause {
+                        negative: false,
+                        alternatives: vec![Atom::Doi(id)],
+                    }],
+                });
+            }
+        }
+        let parts = lex(input)?;
+        let mut clauses: Vec<Clause> = Vec::new();
+        let mut join = None;
+        for (raw, quoted) in parts {
+            if !quoted && (raw == "OR" || raw == "AND") {
+                if clauses.is_empty() || join.is_some() {
+                    return Err(Error::Invalid("operator needs a term on both sides".into()));
+                }
+                join = Some(raw == "OR");
+                continue;
+            }
+            let (negative, value) = raw
+                .strip_prefix('-')
+                .map_or((false, raw.as_str()), |s| (true, s));
+            let atom = if quoted
+                && !value.starts_with("title:")
+                && !value.starts_with("text:")
+                && ![
+                    "author:", "venue:", "subject:", "source:", "kind:", "doi:", "cites:",
+                    "citedby:",
+                ]
+                .iter()
+                .any(|p| value.starts_with(p))
+            {
+                let terms: Vec<_> = tokens(value).into_iter().map(|t| t.term).collect();
+                if terms.is_empty() || terms.len() > 12 {
+                    return Err(Error::Invalid("phrase needs 1 to 12 terms".into()));
+                }
+                Some(Atom::Text {
+                    terms,
+                    field: None,
+                    expand: false,
+                    phrase: true,
+                })
+            } else {
+                atom(value, quoted)?
+            };
+            let Some(atom) = atom else {
+                if negative || join.is_some() {
+                    return Err(Error::Invalid("operator has no searchable term".into()));
+                }
+                continue;
+            };
+            if join.take() == Some(true) {
+                let prior = clauses.last_mut().expect("OR needs a preceding clause");
+                if negative || prior.negative {
+                    return Err(Error::Invalid("OR alternatives cannot be negated".into()));
+                }
+                prior.alternatives.push(atom);
+            } else {
+                clauses.push(Clause {
+                    negative,
+                    alternatives: vec![atom],
+                });
+            }
+        }
+        if join.is_some() {
+            return Err(Error::Invalid("trailing Boolean operator".into()));
+        }
+        Ok(Self { clauses })
+    }
+}
+
+pub fn topic_terms(word: &str) -> &'static [&'static str] {
+    match word {
+        "climate" => &["warming", "temperature", "emissions"],
+        "heat" => &["warming", "temperature", "thermal"],
+        "vegetation" => &["canopy", "trees", "greening"],
+        "retrieval" => &["search", "ranking", "indexing"],
+        "citations" => &["references", "bibliography"],
+        _ => &[],
+    }
+}

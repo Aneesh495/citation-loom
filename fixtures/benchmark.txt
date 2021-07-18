@@ -1,0 +1,10 @@
+title:"city analogues"
+urban heat
+title:"quantum hall"
+title:"inverse problems"
+title:"water splitting"
+title:sleep year:2005..2025
+subject:computing
+ownerlessword
+cites:10.1371/journal.pone.0217592
+citation ranking

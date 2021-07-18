@@ -1,0 +1,224 @@
+[
+  {
+    "id": "city-analogues",
+    "query": "title:\"city analogues\"",
+    "intent": "known-work",
+    "grades": {
+      "doi:10.1371/journal.pone.0217592": 3,
+      "doi:10.1371/journal.pone.0224120": 2
+    }
+  },
+  {
+    "id": "city-correction",
+    "query": "title:\"city analogues\" kind:correction",
+    "intent": "correction",
+    "grades": {
+      "doi:10.1371/journal.pone.0224120": 3
+    }
+  },
+  {
+    "id": "citation-original",
+    "query": "cites:10.1371/journal.pone.0217592",
+    "intent": "citation",
+    "grades": {
+      "doi:10.1371/journal.pone.0224120": 3
+    }
+  },
+  {
+    "id": "bastin-original",
+    "query": "author:\"Jean-François Bastin\" title:\"city analogues\"",
+    "intent": "authorship",
+    "grades": {
+      "doi:10.1371/journal.pone.0217592": 3,
+      "doi:10.1371/journal.pone.0224120": 1
+    }
+  },
+  {
+    "id": "houston-exposure",
+    "query": "houston heat exposure",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1371/journal.pone.0148890": 3
+    }
+  },
+  {
+    "id": "tree-equity",
+    "query": "tree canopy equity",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1371/journal.pone.0228499": 3,
+      "doi:10.1016/j.ufug.2026.129611": 3,
+      "doi:10.3390/urbansci10010061": 2
+    }
+  },
+  {
+    "id": "tree-cooling",
+    "query": "tree canopy daytime nighttime",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1016/j.jag.2020.102060": 3,
+      "doi:10.1038/s42949-025-00277-x": 2,
+      "doi:10.3390/su13137496": 2
+    }
+  },
+  {
+    "id": "temperature-text",
+    "query": "text:temperature title:\"city analogues\"",
+    "intent": "licensed-text",
+    "grades": {
+      "doi:10.1371/journal.pone.0217592": 3
+    }
+  },
+  {
+    "id": "attention",
+    "query": "title:\"attention is all you need\"",
+    "intent": "known-work",
+    "grades": {
+      "arxiv:1706.03762": 3
+    }
+  },
+  {
+    "id": "attention-source",
+    "query": "source:arxiv kind:preprint",
+    "intent": "venue",
+    "grades": {
+      "arxiv:1706.03762": 3
+    }
+  },
+  {
+    "id": "web-search",
+    "query": "large scale hypertextual web search",
+    "intent": "known-work",
+    "grades": {
+      "doi:10.1016/s0169-7552(98)00110-x": 3
+    }
+  },
+  {
+    "id": "bm25",
+    "query": "bm25",
+    "intent": "known-work",
+    "grades": {
+      "doi:10.1561/1500000019": 3
+    }
+  },
+  {
+    "id": "co-citation",
+    "query": "citation graph retrieval",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1016/j.ipm.2019.05.007": 3,
+      "doi:10.30871/jaic.v10i5.14131": 2,
+      "doi:10.1007/s10791-013-9232-5": 1
+    }
+  },
+  {
+    "id": "probability-rank",
+    "query": "title:\"probability ranking principle\"",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1007/s10791-008-9045-0": 3,
+      "doi:10.1023/a:1026516825764": 3,
+      "doi:10.1561/1500000019": 1
+    }
+  },
+  {
+    "id": "earth-review",
+    "query": "title:\"glacial isostatic adjustment\" sea level overview",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1007/s10712-016-9379-x": 3,
+      "doi:10.1016/s0921-8181(98)00066-6": 2
+    }
+  },
+  {
+    "id": "mediterranean-sea",
+    "query": "mediterranean sea level isostatic",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1016/j.gloplacha.2014.10.007": 3,
+      "doi:10.1016/j.tecto.2009.01.003": 3,
+      "doi:10.1093/gji/ggab508": 3,
+      "doi:10.3390/geosciences11020077": 2
+    }
+  },
+  {
+    "id": "graphene-hall",
+    "query": "graphene title:\"quantum hall\" edge",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1016/j.cap.2023.12.004": 3,
+      "doi:10.1016/j.ssc.2017.11.008": 3,
+      "doi:10.1088/1367-2630/16/11/113060": 1
+    }
+  },
+  {
+    "id": "hall-conductance",
+    "query": "hall conductance edge states",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1103/physrevx.4.011014": 3,
+      "doi:10.1103/physrevb.50.2232": 3,
+      "doi:10.1103/physrevb.77.125119": 3,
+      "doi:10.1103/physrevb.25.2185": 2
+    }
+  },
+  {
+    "id": "sparse-inverse",
+    "query": "sparse regularization inverse problems",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1088/1361-6420/33/6/060301": 3,
+      "doi:10.1155/2024/9655008": 3,
+      "doi:10.1088/1361-6420/33/1/014002": 2
+    }
+  },
+  {
+    "id": "inverse-journal",
+    "query": "venue:\"Inverse Problems\" title:regularization",
+    "intent": "venue",
+    "grades": {
+      "doi:10.1088/1361-6420/33/6/060301": 3,
+      "doi:10.1088/1361-6420/33/1/014002": 3,
+      "doi:10.1088/1361-6420/ac668d": 2
+    }
+  },
+  {
+    "id": "sleep-mortality",
+    "query": "sleep duration cardiovascular mortality",
+    "intent": "topic",
+    "grades": {
+      "doi:10.3389/fpubh.2022.880276": 3,
+      "doi:10.3389/fcvm.2023.1109225": 3,
+      "doi:10.1016/j.sleep.2010.07.021": 3,
+      "doi:10.5665/sleep/32.3.295": 3,
+      "doi:10.1016/j.sleep.2021.03.015": 2
+    }
+  },
+  {
+    "id": "sleep-accelerometer",
+    "query": "accelerometer sleep duration cardiovascular",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1093/sleep/zsae157": 3
+    }
+  },
+  {
+    "id": "water-reviews",
+    "query": "photocatalytic water splitting review",
+    "intent": "topic",
+    "grades": {
+      "doi:10.1016/j.fuel.2024.131159": 3,
+      "doi:10.1016/j.ijhydene.2018.10.200": 3,
+      "doi:10.1016/j.ijhydene.2026.156286": 2
+    }
+  },
+  {
+    "id": "water-2025",
+    "query": "photocatalytic water splitting year:2025",
+    "intent": "date",
+    "grades": {
+      "doi:10.1016/j.ijhydene.2025.02.301": 3,
+      "doi:10.1016/j.ijhydene.2025.06.079": 2
+    }
+  }
+]

@@ -44,3 +44,5 @@ make verify
 ```
 
 The verifier checks input digests, exact result sets, dated citation changes, identity conflicts, rollback and revocation, and independently recalculated ranking scores. It runs five altered evidence bundles with recomputed checksums and requires all five to be rejected.
+
+[Architecture and decisions](docs/architecture.md) · [Data policy](docs/data-policy.md) · [Operator runbook](docs/operations.md) · [Research walkthroughs](docs/walkthroughs.md) · [Acceptance results and limits](docs/acceptance.md)

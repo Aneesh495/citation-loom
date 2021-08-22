@@ -41,6 +41,15 @@ pub struct View {
     pub reviews: Vec<Review>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct Revision {
+    pub key: String,
+    pub generation: u64,
+    pub receipt: Receipt,
+    pub action: &'static str,
+    pub title: Option<String>,
+}
+
 pub struct Store {
     sql: Connection,
 }
@@ -288,6 +297,53 @@ impl Store {
         }
         tx.commit()?;
         self.head()
+    }
+
+    pub fn history(
+        &mut self,
+        head: &Head,
+        as_of: Option<Date>,
+        keys: &[&str],
+    ) -> Result<Vec<Revision>> {
+        let tx = self.sql.transaction()?;
+        let epoch: u64 = tx.query_row("SELECT revocation_epoch FROM meta", [], |r| r.get(0))?;
+        if epoch != head.revocation_epoch {
+            return Err(Error::Conflict(
+                "source rights changed; reopen the view".into(),
+            ));
+        }
+        let date = as_of.map(|d| d.to_string());
+        let mut history = Vec::new();
+        {
+            let mut stmt = tx.prepare(
+                "SELECT generation, payload FROM events
+                 WHERE key=?1 AND generation<=?2 AND (?3 IS NULL OR effective<=?3)
+                 ORDER BY COALESCE(effective,observed) DESC, observed DESC,generation DESC,rowid DESC
+                 LIMIT 16",
+            )?;
+            for key in keys {
+                let rows = stmt.query_map(params![key, head.generation, date], |r| {
+                    Ok((r.get::<_, u64>(0)?, r.get::<_, String>(1)?))
+                })?;
+                for row in rows {
+                    let (generation, payload) = row?;
+                    let event: Event = serde_json::from_str(&payload)?;
+                    let (action, title) = match event.operation {
+                        Operation::Upsert(record) => ("upsert", Some(record.title)),
+                        Operation::Delete => ("delete", None),
+                    };
+                    history.push(Revision {
+                        key: event.key,
+                        generation,
+                        receipt: event.receipt,
+                        action,
+                        title,
+                    });
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(history)
     }
 
     pub fn view(&mut self, generation: Option<u64>, as_of: Option<Date>) -> Result<View> {

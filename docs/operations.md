@@ -52,3 +52,5 @@ citation-loom --db .local/toy.db review toy:alpha toy:repost split \
 `checkout 1` activates an old generation without changing later events. An unqualified `checkout` restores latest. All writes stop while an old generation is active. SQLite timeouts and validation errors exit nonzero with text. API failures carry a status and error message. The local server accepts four concurrent query slots, then returns a busy response.
 
 A hard rights removal requires the canonical provider key. Review affected aliases and independent sources before choosing keys. A revoked key is permanently denied in that ledger. Export and backup handling follow the [data policy](data-policy.md).
+
+Use `citation-loom history WORK_ID --as-of YYYY-MM-DD` to inspect time-scoped receipt summaries for each visible member. The preview returns up to 16 events per member. Details use the same bounds and suppress history when the pinned rights epoch changes.

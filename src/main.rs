@@ -110,6 +110,11 @@ enum Command {
         #[command(flatten)]
         view: SnapshotArgs,
     },
+    History {
+        id: String,
+        #[command(flatten)]
+        view: SnapshotArgs,
+    },
     Trail {
         id: String,
         #[arg(long, default_value_t = 1)]
@@ -404,6 +409,16 @@ async fn main() -> Result<()> {
         Command::Show { id, view } => {
             let engine = build(&mut store, view)?;
             emit(engine.work(&id)?)?;
+        }
+        Command::History { id, view } => {
+            let engine = build(&mut store, view)?;
+            let keys = engine
+                .work(&id)?
+                .members
+                .iter()
+                .map(|m| m.key.as_str())
+                .collect::<Vec<_>>();
+            emit(store.history(&engine.head, engine.as_of, &keys)?)?;
         }
         Command::Trail { id, depth, view } => emit(build(&mut store, view)?.trail(&id, depth)?)?,
         Command::Stats { view } => emit(build(&mut store, view)?.stats())?,

@@ -190,3 +190,41 @@ fn late_old_revision_cannot_erase_later_correction() {
     );
     assert!(current.work("toy:other").is_err());
 }
+
+#[test]
+fn revision_history_keeps_dated_receipts() {
+    let (mut store, initial, updates) = fixture();
+    store.ingest(&initial, None).unwrap();
+    store.ingest(&updates, None).unwrap();
+    let head = store.head().unwrap();
+    let current = store.history(&head, None, &["toy:alpha"]).unwrap();
+    assert_eq!(
+        current.iter().map(|r| r.generation).collect::<Vec<_>>(),
+        [2, 1]
+    );
+    let historic = store
+        .history(&head, Some("2021-06-01".parse().unwrap()), &["toy:alpha"])
+        .unwrap();
+    assert_eq!(historic.len(), 1);
+    assert_eq!(historic[0].generation, 1);
+    store
+        .revoke("toy:alpha", "fixture rights withdrawn")
+        .unwrap();
+    assert!(matches!(
+        store.history(&head, None, &["toy:alpha"]),
+        Err(Error::Conflict(_))
+    ));
+}
+
+#[test]
+fn long_omitted_token_does_not_join_phrase_neighbors() {
+    let (mut store, mut initial, _) = fixture();
+    if let citation_loom::model::Operation::Upsert(record) = &mut initial[0].operation {
+        record.title = format!("Street {} canopy", "x".repeat(100));
+    } else {
+        unreachable!();
+    }
+    store.ingest(&initial, None).unwrap();
+    let engine = Engine::build(store.view(None, None).unwrap());
+    assert!(hits(&engine, r#"title:"street canopy""#).is_empty());
+}

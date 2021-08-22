@@ -22,6 +22,7 @@ type Paper = {
 type Edge = { from: string; to: string; kind: string; source_records: string[]; resolved: boolean };
 type Detail = {
   work: { id: string; members: { key: string; record: Paper; receipt: Receipt }[] };
+  revisions: {key: string; generation: number; title: string | null; receipt: Receipt}[];
   edges: Edge[]; access: OpenAccess | null; canonical_url: string | null; bibtex: string;
 };
 
@@ -342,6 +343,17 @@ function renderDetail(detail: Detail, hit?: Hit): void {
       make("p","detail-meta",`Observed ${m.receipt.observed_at} · ${m.receipt.date_basis.replaceAll("_"," ")}`),
       make("code","",m.receipt.raw_sha256));
     mount(card,link("View source ↗",m.receipt.source));
+    const revisions = detail.revisions.filter(revision => revision.key === m.key);
+    if (revisions.length > 1) {
+      const history = make("details","source-card");
+      history.append(make("summary","",`${revisions.length} ledger revisions`));
+      for (const revision of revisions) {
+        const day = revision.receipt.effective_at ?? "Unknown date";
+        history.append(make("p","",`${day} · ${revision.title ?? "Deleted"}`));
+        history.append(make("code","",revision.receipt.raw_sha256));
+      }
+      card.append(history);
+    }
     if (m.record.text) {
       const licensed = make("details","source-card");
       licensed.append(make("summary","",`Read ${m.record.text.kind.replaceAll("_"," ")}`),make("p","",m.record.text.text),

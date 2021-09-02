@@ -56,11 +56,12 @@ def request(url):
     raise RuntimeError("request retries exhausted")
 
 
-def crawl(output, per_field, max_pages):
+def crawl(output, per_field, max_pages, fields, newest):
     output.mkdir(parents=True, exist_ok=True)
     total_bytes = sum(path.stat().st_size for path in output.glob("*/*.json"))
     downloaded = 0
-    for subject, issns in VENUES.items():
+    for subject in fields:
+        issns = VENUES[subject]
         folder = output / subject
         folder.mkdir(exist_ok=True)
         cursor = "*"
@@ -70,6 +71,9 @@ def crawl(output, per_field, max_pages):
             if path.exists():
                 captured = json.loads(path.read_bytes())
                 message = captured["message"]
+                requested = urllib.parse.parse_qs(urllib.parse.urlparse(captured["request"]).query)
+                if requested.get("order") != ["desc" if newest else "asc"]:
+                    raise RuntimeError("capture directory belongs to a different sort direction")
             else:
                 if len(seen) >= per_field or downloaded == max_pages:
                     break
@@ -79,7 +83,7 @@ def crawl(output, per_field, max_pages):
                     "filter": ",".join(filters),
                     "select": SELECT,
                     "sort": "created",
-                    "order": "asc",
+                    "order": "desc" if newest else "asc",
                     "rows": ROWS,
                     "cursor": cursor,
                 })
@@ -117,8 +121,10 @@ def main():
     parser.add_argument("output", type=pathlib.Path)
     parser.add_argument("--per-field", type=int, default=51_000, choices=range(1, 100_001), metavar="1..100000")
     parser.add_argument("--max-pages", type=int, default=470, choices=range(1, 501), metavar="1..500")
+    parser.add_argument("--only", action="append", choices=VENUES, help="limit a run to specified disciplines")
+    parser.add_argument("--newest", action="store_true", help="crawl newest-created records first in a separate output directory")
     args = parser.parse_args()
-    crawl(args.output, args.per_field, args.max_pages)
+    crawl(args.output, args.per_field, args.max_pages, args.only or VENUES, args.newest)
 
 
 if __name__ == "__main__":

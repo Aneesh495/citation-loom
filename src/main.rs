@@ -3,6 +3,7 @@ use citation_loom::engine::{bibtex, Engine};
 use citation_loom::identity::Catalog;
 use citation_loom::ingest::{self, Capture};
 use citation_loom::model::*;
+use citation_loom::prepared;
 use citation_loom::query::Rank;
 use citation_loom::store::{Checkpoint, Decision, Review, Store};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -122,6 +123,11 @@ enum Command {
         #[command(flatten)]
         view: SnapshotArgs,
     },
+    /// Prepare or remove the reusable index for one ledger snapshot
+    Index {
+        #[command(subcommand)]
+        command: IndexCommand,
+    },
     Stats {
         #[command(flatten)]
         view: SnapshotArgs,
@@ -176,6 +182,22 @@ enum Command {
     },
 }
 
+#[derive(Subcommand)]
+enum IndexCommand {
+    /// Store one immutable snapshot for faster search after a restart
+    Prepare {
+        #[command(flatten)]
+        view: SnapshotArgs,
+    },
+    /// Verify that the selected snapshot is prepared on disk
+    Status {
+        #[command(flatten)]
+        view: SnapshotArgs,
+    },
+    /// Remove the stored snapshot
+    Clear,
+}
+
 fn emit<T: Serialize>(data: T) -> Result<()> {
     serde_json::to_writer_pretty(io::stdout().lock(), &data)?;
     println!();
@@ -201,7 +223,7 @@ fn read_file(path: &Path) -> Result<Vec<u8>> {
 }
 
 fn build(store: &mut Store, args: SnapshotArgs) -> Result<Engine> {
-    Ok(Engine::build(store.view(args.generation, args.as_of)?))
+    Ok(prepared::open(store, args.generation, args.as_of)?)
 }
 
 fn load_demo(store: &mut Store, corpus: Corpus) -> Result<()> {
@@ -421,6 +443,15 @@ async fn main() -> Result<()> {
             emit(store.history(&engine.head, engine.as_of, &keys)?)?;
         }
         Command::Trail { id, depth, view } => emit(build(&mut store, view)?.trail(&id, depth)?)?,
+        Command::Index { command } => match command {
+            IndexCommand::Prepare { view } => {
+                emit(prepared::prepare(&mut store, view.generation, view.as_of)?)?
+            }
+            IndexCommand::Status { view } => {
+                emit(prepared::status(&store, view.generation, view.as_of)?)?
+            }
+            IndexCommand::Clear => emit(json!({"cleared":store.clear_prepared()?}))?,
+        },
         Command::Stats { view } => emit(build(&mut store, view)?.stats())?,
         Command::Candidates { id } => {
             emit(build(&mut store, SnapshotArgs::default())?.candidates(&id)?)?

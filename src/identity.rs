@@ -1,6 +1,6 @@
 use crate::model::*;
 use crate::store::{Decision, View};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
@@ -25,23 +25,23 @@ pub fn normalized(s: &str) -> String {
     result
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Candidate {
     pub left: String,
     pub right: String,
     pub confidence: f64,
-    pub signals: Vec<&'static str>,
-    pub blocked: Option<&'static str>,
+    pub signals: Vec<String>,
+    pub blocked: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Member {
     pub key: String,
     pub record: Record,
     pub receipt: Receipt,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Work {
     pub id: String,
     pub members: Vec<Member>,
@@ -106,10 +106,10 @@ fn pair(left: &Member, right: &Member, strong: bool) -> Candidate {
     let mut signals = Vec::new();
     if strong {
         log_odds += 8.0;
-        signals.push("shared persistent identifier");
+        signals.push("shared persistent identifier".into());
     }
     if similarity >= 0.8 {
-        signals.push("high title token overlap");
+        signals.push("high title token overlap".into());
     }
     let same_author = left
         .record
@@ -124,7 +124,7 @@ fn pair(left: &Member, right: &Member, strong: bool) -> Candidate {
         });
     if same_author {
         log_odds += 1.8;
-        signals.push("matching first author");
+        signals.push("matching first author".into());
     }
     if left
         .record
@@ -133,7 +133,7 @@ fn pair(left: &Member, right: &Member, strong: bool) -> Candidate {
         .is_some_and(|(a, b)| a.abs_diff(b) <= 1)
     {
         log_odds += 0.8;
-        signals.push("publication years within one year");
+        signals.push("publication years within one year".into());
     }
     let blocked = blocked(left, right);
     Candidate {
@@ -145,7 +145,7 @@ fn pair(left: &Member, right: &Member, strong: bool) -> Candidate {
             1.0 / (1.0 + (-log_odds).exp())
         },
         signals,
-        blocked,
+        blocked: blocked.map(str::to_owned),
     }
 }
 
@@ -224,6 +224,7 @@ impl Clusters {
     }
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Catalog {
     pub works: Vec<Work>,
     pub aliases: HashMap<String, usize>,
@@ -272,7 +273,7 @@ impl Catalog {
             if let Err(reason) = clusters.merge(a, b, &members, &split) {
                 if conflicts.len() < 1_000 {
                     let mut conflict = pair(&members[a], &members[b], false);
-                    conflict.blocked = Some(reason);
+                    conflict.blocked = Some(reason.into());
                     conflict.confidence = 0.0;
                     conflicts.push(conflict);
                 }
@@ -304,7 +305,7 @@ impl Catalog {
                     if let Err(reason) = clusters.merge(a, b, &members, &split) {
                         if conflicts.len() < 1_000 {
                             let mut conflict = pair(&members[a], &members[b], true);
-                            conflict.blocked = Some(reason);
+                            conflict.blocked = Some(reason.into());
                             conflict.confidence = 0.0;
                             conflicts.push(conflict);
                         }

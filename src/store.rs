@@ -84,6 +84,20 @@ const MIGRATION: &str = "
     PRAGMA user_version = 1;
 ";
 
+const DATABASE_SCHEMA: u16 = 2;
+const PREPARED_MIGRATION: &str = "
+    CREATE TABLE prepared_index (
+        slot INTEGER PRIMARY KEY CHECK(slot = 1),
+        format INTEGER NOT NULL,
+        generation INTEGER NOT NULL,
+        revocation_epoch INTEGER NOT NULL,
+        as_of TEXT,
+        digest TEXT NOT NULL,
+        payload BLOB NOT NULL
+    );
+    PRAGMA user_version = 2;
+";
+
 impl Store {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let mut sql = Connection::open(path)?;
@@ -91,21 +105,23 @@ impl Store {
         sql.pragma_update(None, "journal_mode", "WAL")?;
         sql.pragma_update(None, "secure_delete", "ON")?;
         let version: u16 = sql.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if version == 0 {
+        if version != DATABASE_SCHEMA {
             let tx = sql.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let current: u16 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
-            if current == 0 {
-                tx.execute_batch(MIGRATION)?;
-            } else if current != SCHEMA {
-                return Err(Error::Invalid(format!(
-                    "unsupported database schema {current}"
-                )));
+            match current {
+                0 => {
+                    tx.execute_batch(MIGRATION)?;
+                    tx.execute_batch(PREPARED_MIGRATION)?;
+                }
+                1 => tx.execute_batch(PREPARED_MIGRATION)?,
+                DATABASE_SCHEMA => {}
+                _ => {
+                    return Err(Error::Invalid(format!(
+                        "unsupported database schema {current}"
+                    )))
+                }
             }
             tx.commit()?;
-        } else if version != SCHEMA {
-            return Err(Error::Invalid(format!(
-                "unsupported database schema {version}"
-            )));
         }
         Ok(Self { sql })
     }
@@ -293,10 +309,66 @@ impl Store {
                 "DELETE FROM reviews WHERE left_key=?1 OR right_key=?1",
                 [key],
             )?;
+            tx.execute("DELETE FROM prepared_index", [])?;
             tx.execute("UPDATE meta SET revocation_epoch=revocation_epoch+1", [])?;
         }
         tx.commit()?;
         self.head()
+    }
+
+    pub(crate) fn read_prepared(
+        &self,
+        head: &Head,
+        as_of: Option<Date>,
+        format: u16,
+        max_bytes: usize,
+    ) -> Result<Option<(String, Vec<u8>)>> {
+        Ok(self.sql.query_row(
+            "SELECT digest,payload FROM prepared_index JOIN meta ON prepared_index.revocation_epoch=meta.revocation_epoch
+             WHERE slot=1 AND format=?1 AND generation=?2 AND prepared_index.revocation_epoch=?3
+                 AND as_of IS ?4 AND length(payload)<=?5",
+            params![format,head.generation,head.revocation_epoch,as_of.map(|d| d.to_string()),max_bytes],
+            |r| Ok((r.get(0)?,r.get(1)?)),
+        ).optional()?)
+    }
+
+    pub(crate) fn save_prepared(
+        &mut self,
+        head: &Head,
+        as_of: Option<Date>,
+        format: u16,
+        digest: &str,
+        payload: &[u8],
+    ) -> Result<()> {
+        let tx = self
+            .sql
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let (tip, epoch): (u64, u64) =
+            tx.query_row("SELECT tip,revocation_epoch FROM meta", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })?;
+        if head.revocation_epoch != epoch || head.generation > tip {
+            return Err(Error::Conflict(
+                "source rights or generation changed while preparing index".into(),
+            ));
+        }
+        tx.execute(
+            "INSERT OR REPLACE INTO prepared_index VALUES (1,?1,?2,?3,?4,?5,?6)",
+            params![
+                format,
+                head.generation,
+                head.revocation_epoch,
+                as_of.map(|d| d.to_string()),
+                digest,
+                payload
+            ],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn clear_prepared(&mut self) -> Result<bool> {
+        Ok(self.sql.execute("DELETE FROM prepared_index", [])? != 0)
     }
 
     pub fn history(

@@ -1,4 +1,5 @@
 use crate::identity::{normalized, Catalog, Work};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
 pub const FIELD_COUNT: usize = 5;
@@ -157,7 +158,7 @@ impl Iterator for Postings<'_> {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct BitSet(Vec<u64>);
 
 impl BitSet {
@@ -215,6 +216,7 @@ impl BitSet {
     }
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Segment {
     lexicon: BTreeMap<String, (usize, usize)>,
     bytes: Vec<u8>,
@@ -337,6 +339,18 @@ impl Segment {
             .filter_map(|(key, _)| edit_one(term, key).then_some(key.clone()))
             .take(5)
             .collect()
+    }
+
+    pub(crate) fn matches_catalog(&self, count: usize) -> bool {
+        self.lengths.len() == count
+            && self
+                .lexicon
+                .values()
+                .all(|&(start, end)| start < end && end <= self.bytes.len())
+            && self
+                .facets
+                .values()
+                .all(|documents| documents.last().is_some_and(|&row| row < count))
     }
 
     pub fn footprint(&self) -> (usize, usize) {

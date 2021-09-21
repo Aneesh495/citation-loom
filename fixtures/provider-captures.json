@@ -142,5 +142,21 @@
     "source": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A6795430",
     "sha256": "75aa6623fdc097f01cce1a323f55e52e27994a0d415f3a776549ca27a6f3baa3",
     "observed": "2026-12-23"
+  },
+  {
+    "file": "houston-original.xml",
+    "provider": "pmc",
+    "subject": "climate",
+    "source": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A4749320",
+    "sha256": "f87ca1226b8fb33c6b7f187391d1f56d1c8fc1ffb1caf065ba5836ea5472355d",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "houston-correction.xml",
+    "provider": "pmc",
+    "subject": "climate",
+    "source": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A4798785",
+    "sha256": "896b7fb50b89b9e94f581dd9fac8fc0fe185e7f049eb9b882c58a9ef42510c0c",
+    "observed": "2026-12-23"
   }
 ]

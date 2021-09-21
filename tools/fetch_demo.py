@@ -56,6 +56,12 @@ def capture(destination):
     sources += [
         ("attention-v1", "arxiv", "computing", url("https://export.arxiv.org/api/query", id_list="1706.03762v1"), "xml"),
         ("attention-v7", "arxiv", "computing", url("https://export.arxiv.org/api/query", id_list="1706.03762v7"), "xml"),
+        ("houston-original", "pmc", "climate", url(
+            "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/", verb="GetRecord",
+            metadataPrefix="pmc", identifier="oai:pubmedcentral.nih.gov:4749320"), "xml"),
+        ("houston-correction", "pmc", "climate", url(
+            "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/", verb="GetRecord",
+            metadataPrefix="pmc", identifier="oai:pubmedcentral.nih.gov:4798785"), "xml"),
         ("city-analogues-pmc", "pmc", "climate",url(
             "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/", verb="GetRecord",
             metadataPrefix="pmc", identifier="oai:pubmedcentral.nih.gov:6619606"), "xml"),

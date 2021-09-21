@@ -1,0 +1,51 @@
+{
+  "source": "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/?ids=PMC4749320%2CPMC4798785%2CPMC6619606%2CPMC6795430&versions=yes&format=json",
+  "sha256": "ee0208d969071d7e70a7687a9efc6b03eb6a4945d707cc307677436579fe4c07",
+  "observed": "2026-12-23",
+  "records": [
+    {
+      "pmcid": "PMC4749320",
+      "doi": "10.1371/journal.pone.0148890",
+      "versions": [
+        {
+          "pmcid": "PMC4749320.1",
+          "doi": "10.1371/journal.pone.0148890",
+          "current": true
+        }
+      ]
+    },
+    {
+      "pmcid": "PMC4798785",
+      "doi": "10.1371/journal.pone.0151226",
+      "versions": [
+        {
+          "pmcid": "PMC4798785.1",
+          "doi": "10.1371/journal.pone.0151226",
+          "current": true
+        }
+      ]
+    },
+    {
+      "pmcid": "PMC6619606",
+      "doi": "10.1371/journal.pone.0217592",
+      "versions": [
+        {
+          "pmcid": "PMC6619606.1",
+          "doi": "10.1371/journal.pone.0217592",
+          "current": true
+        }
+      ]
+    },
+    {
+      "pmcid": "PMC6795430",
+      "doi": "10.1371/journal.pone.0224120",
+      "versions": [
+        {
+          "pmcid": "PMC6795430.1",
+          "doi": "10.1371/journal.pone.0224120",
+          "current": true
+        }
+      ]
+    }
+  ]
+}

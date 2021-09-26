@@ -4,7 +4,7 @@ binary="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 evidence="$(cd "$2" && pwd)"
 source="$(git rev-parse HEAD)"
 version="$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)"
-tag="${LOOM_TAG:-v${version}-preview.1}"
+tag="${LOOM_TAG:-v${version}-preview.2}"
 if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?$ ]]; then
   echo "Invalid release tag" >&2
   exit 1
@@ -27,6 +27,9 @@ tar -C "$scratch/replay" -xzf "$destination/$name.tar.gz"
   cd "$scratch/replay/$name"
   test "$(cat SOURCE_SHA)" = "$source"
   ./citation-loom demo > "$evidence/install.json"
+  ./citation-loom index prepare --as-of 2019-10-01 > "$evidence/prepared-install.json"
+  ./citation-loom index status --as-of 2019-10-01 > "$evidence/prepared-replay.json"
+  cmp "$evidence/prepared-install.json" "$evidence/prepared-replay.json"
   ./citation-loom search 'title:"city analogues"' --as-of 2019-10-01 > "$evidence/historical-replay.json"
   python3 - "$evidence/historical-replay.json" <<'PY'
 import json

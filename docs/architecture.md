@@ -45,7 +45,7 @@ The correction or retraction is a distinct work when the source assigns it a DOI
 
 ## ADR 07. Build packed positional postings
 
-The segment writer emits document deltas, a field mask and per-field position deltas using unsigned LEB128. Document IDs are stable for a fixed view. Per-field positions keep exact phrases local to a title variant or author. The current preview rebuilds one in-memory segment at each new view. It has no on-disk segment cache.
+The segment writer emits document deltas, a field mask and per-field position deltas using unsigned LEB128. Document IDs are stable for a fixed view. Per-field positions keep exact phrases local to a title variant or author. An operator can prepare a compressed index for one generation, date and rights epoch. Search validates the cache format, bounds, checksum and scope. A missing or invalid cache triggers a ledger rebuild. New states still build a full snapshot. The ledger transaction removes the prepared index on rights revocation.
 
 ## ADR 08. Combine sparse facets and temporary bitsets
 
@@ -65,4 +65,4 @@ Axum binds to loopback and embeds the compiled TypeScript, markup and styles. Th
 
 ## ADR 12. Recompute decisive outcomes outside the engine
 
-Verification independently checks dated edge membership, expected aliases and work partitions, revision selection, output counts and ranking metrics. Five negative controls update file hashes after changing semantics. The verifier has to reject them after checksum validation. Release builds rerun verification and launch the unpacked binary.
+Verification independently checks dated edge membership, expected aliases and work partitions, revision selection, output counts and ranking metrics. Seven negative controls update file hashes after changing semantics. The verifier has to reject them after checksum validation. Release builds rerun verification and launch the unpacked binary.

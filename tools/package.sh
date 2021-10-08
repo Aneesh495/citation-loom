@@ -18,7 +18,8 @@ trap 'rm -rf "$scratch"' EXIT
 python3 tools/acceptance.py verify "$evidence" --source "$source" > "$scratch/verified.json"
 mkdir -p "$scratch/$name"
 cp "$binary" "$scratch/$name/citation-loom"
-cp README.md LICENSE docs/data-policy.md "$scratch/$name/"
+cp README.md LICENSE "$scratch/$name/"
+cp -R docs "$scratch/$name/docs"
 printf '%s\n' "$source" > "$scratch/$name/SOURCE_SHA"
 tar -C "$scratch" -czf "$destination/$name.tar.gz" "$name"
 mkdir "$scratch/replay"
@@ -26,6 +27,8 @@ tar -C "$scratch/replay" -xzf "$destination/$name.tar.gz"
 (
   cd "$scratch/replay/$name"
   test "$(cat SOURCE_SHA)" = "$source"
+  test -f docs/operations.md
+  test -f docs/diagrams/postings.svg
   ./citation-loom demo > "$evidence/install.json"
   ./citation-loom index prepare --as-of 2019-10-01 > "$evidence/prepared-install.json"
   ./citation-loom index status --as-of 2019-10-01 > "$evidence/prepared-replay.json"

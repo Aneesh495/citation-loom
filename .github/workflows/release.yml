@@ -10,17 +10,23 @@ on:
         description: Release tag
         required: true
         type: string
+      browser_ci_run:
+        description: Successful exact-source Checks run to reuse for Linux-only recovery
+        required: false
+        type: string
 permissions:
   contents: read
+  actions: read
 jobs:
   package:
     strategy:
       fail-fast: false
       matrix:
-        platform: [ubuntu-24.04, macos-15]
+        platform: ${{ inputs.browser_ci_run != '' && fromJSON('["ubuntu-24.04"]') || fromJSON('["ubuntu-24.04","macos-15"]') }}
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 25
     env:
+      LOOM_BROWSER_RUN: ${{ inputs.browser_ci_run }}
       LOOM_TAG: ${{ inputs.version }}
       LOOM_SOURCE: ${{ inputs.source }}
       LOOM_BROWSER_REPORT: .local/evidence/browser.json
@@ -40,10 +46,49 @@ jobs:
           cache: npm
       - run: make bootstrap test
       - run: make acceptance verify
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && inputs.browser_ci_run == ''
         run: npx playwright install --with-deps chromium
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && inputs.browser_ci_run == ''
         run: make browser
+      - name: Verify reused browser run identity
+        if: inputs.browser_ci_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$LOOM_BROWSER_RUN" in (*[!0-9]*|'') exit 1;; esac
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$LOOM_BROWSER_RUN" > .local/browser-ci-run.json
+          python3 - <<'PY'
+          import json, os
+          with open(".local/browser-ci-run.json") as f:
+              run = json.load(f)
+          assert run["head_sha"] == os.environ["LOOM_SOURCE"]
+          assert run["path"].split("@")[0] == ".github/workflows/checks.yml"
+          assert run["conclusion"] == "success"
+          PY
+      - name: Fetch exact-source Linux browser report
+        if: inputs.browser_ci_run != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: checks-Linux-${{ inputs.source }}
+          path: .local/reused-checks
+          run-id: ${{ inputs.browser_ci_run }}
+          github-token: ${{ github.token }}
+      - name: Validate and record reused reports
+        if: inputs.browser_ci_run != ''
+        run: |
+          python3 tools/acceptance.py verify .local/reused-checks/evidence --source "$LOOM_SOURCE"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          source = Path(".local/reused-checks/browser/report.json")
+          stats = json.loads(source.read_bytes())["stats"]
+          assert stats["expected"] > 0 and stats["unexpected"] == 0
+          assert stats["skipped"] == 0 and stats["flaky"] == 0
+          Path(".local/evidence/browser.json").write_bytes(source.read_bytes())
+          run = json.loads(Path(".local/browser-ci-run.json").read_bytes())
+          receipt = {k: run[k] for k in ("head_sha", "html_url", "id", "conclusion")}
+          Path(".local/evidence/browser-origin.json").write_text(json.dumps(receipt, indent=2) + "\n")
+          PY
       - name: Record hardware and tools
         run: |
           uname -srm > .local/evidence/platform.txt

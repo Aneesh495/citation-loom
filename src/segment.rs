@@ -227,75 +227,188 @@ pub struct Segment {
     pub facets: HashMap<String, Vec<usize>>,
 }
 
+fn index_work(
+    work: &Work,
+    doc: usize,
+    encoders: &mut BTreeMap<String, Encoder>,
+) -> [u32; FIELD_COUNT] {
+    let mut terms: HashMap<String, [Vec<u32>; FIELD_COUNT]> = HashMap::new();
+    let mut counts = [0; FIELD_COUNT];
+    for (field, values) in fields(work).into_iter().enumerate() {
+        let mut position = 0;
+        for value in values {
+            let mut next = position;
+            for token in tokens(value) {
+                let offset = position + token.position;
+                terms.entry(token.term).or_default()[field].push(offset);
+                next = offset + 1;
+                counts[field] += 1;
+            }
+            // Separate authors and title variants so phrases cannot cross that boundary.
+            position = next + 1;
+        }
+    }
+    for (term, positions) in terms {
+        encoders
+            .entry(term)
+            .or_insert_with(|| Encoder {
+                bytes: Vec::new(),
+                last: 0,
+            })
+            .append(doc, &positions);
+    }
+    counts
+}
+
+fn current_facets(catalog: &Catalog) -> HashMap<String, Vec<usize>> {
+    let mut facets = HashMap::<String, Vec<usize>>::new();
+    for (doc, work) in catalog.works.iter().enumerate() {
+        let paper = work.primary();
+        let mut add = |key: String| {
+            let rows = facets.entry(key).or_default();
+            if rows.last() != Some(&doc) {
+                rows.push(doc);
+            }
+        };
+        for member in &work.members {
+            add(format!("source:{}", member.receipt.provider.name()));
+            for author in &member.record.authors {
+                add(format!("author:{}", normalized(&author.name)));
+                if let Some(id) = &author.id {
+                    add(format!("author:{}", normalized(id)));
+                }
+            }
+            if let Some(venue) = &member.record.venue {
+                add(format!("venue:{}", normalized(venue)));
+            }
+            if let Some(id) = &member.record.venue_id {
+                add(format!("venue:{}", normalized(id)));
+            }
+            if let Some(subject) = &member.record.subject {
+                add(format!("subject:{}", normalized(subject)));
+            }
+        }
+        if work.access().is_some() {
+            add("oa:true".into());
+        } else {
+            add("oa:false".into());
+        }
+        add(format!(
+            "kind:{}",
+            format!("{:?}", paper.kind).to_ascii_lowercase()
+        ));
+    }
+    facets
+}
+
+struct PackedList<'a> {
+    remaining: &'a [u8],
+    last: usize,
+}
+
+struct PackedPosting<'a> {
+    row: usize,
+    fields: &'a [u8],
+}
+
+struct InvalidPosting;
+
+impl<'a> PackedList<'a> {
+    fn new(bytes: &'a [u8]) -> Self {
+        Self {
+            remaining: bytes,
+            last: 0,
+        }
+    }
+
+    fn read(&mut self) -> Result<Option<PackedPosting<'a>>, InvalidPosting> {
+        if self.remaining.is_empty() {
+            return Ok(None);
+        }
+        let delta = take(&mut self.remaining).ok_or(InvalidPosting)? as usize;
+        self.last = self.last.checked_add(delta).ok_or(InvalidPosting)?;
+        let frame = self.remaining;
+        let (&mask, rest) = frame.split_first().ok_or(InvalidPosting)?;
+        if mask == 0 || (mask >> FIELD_COUNT) != 0 {
+            return Err(InvalidPosting);
+        }
+        self.remaining = rest;
+        for _ in 0..mask.count_ones() {
+            let count = take(&mut self.remaining).ok_or(InvalidPosting)? as usize;
+            if count == 0 || count > self.remaining.len() {
+                return Err(InvalidPosting);
+            }
+            for _ in 0..count {
+                take(&mut self.remaining).ok_or(InvalidPosting)?;
+            }
+        }
+        Ok(Some(PackedPosting {
+            row: self.last,
+            fields: &frame[..frame.len() - self.remaining.len()],
+        }))
+    }
+
+    fn retained(
+        &mut self,
+        old_to_new: &[Option<usize>],
+    ) -> Result<Option<PackedPosting<'a>>, InvalidPosting> {
+        while let Some(posting) = self.read()? {
+            if let Some(row) = *old_to_new.get(posting.row).ok_or(InvalidPosting)? {
+                return Ok(Some(PackedPosting { row, ..posting }));
+            }
+        }
+        Ok(None)
+    }
+}
+
+fn merge_term(
+    previous: &[u8],
+    changed: &[u8],
+    old_to_new: &[Option<usize>],
+    bytes: &mut Vec<u8>,
+) -> Result<(), InvalidPosting> {
+    let mut previous = PackedList::new(previous);
+    let mut changed = PackedList::new(changed);
+    let mut old = previous.retained(old_to_new)?;
+    let mut new = changed.read()?;
+    let mut last = None;
+    loop {
+        let take_old = match (&old, &new) {
+            (Some(a), Some(b)) => a.row < b.row,
+            (Some(_), None) => true,
+            (None, Some(_)) => false,
+            (None, None) => return Ok(()),
+        };
+        let next = if take_old {
+            let item = old.take().ok_or(InvalidPosting)?;
+            old = previous.retained(old_to_new)?;
+            item
+        } else {
+            let item = new.take().ok_or(InvalidPosting)?;
+            new = changed.read()?;
+            item
+        };
+        if last.is_some_and(|row| row >= next.row) {
+            return Err(InvalidPosting);
+        }
+        put(
+            bytes,
+            u32::try_from(next.row - last.unwrap_or(0)).map_err(|_| InvalidPosting)?,
+        );
+        bytes.extend_from_slice(next.fields);
+        last = Some(next.row);
+    }
+}
+
 impl Segment {
     pub fn build(catalog: &Catalog) -> Self {
-        let mut encoders: BTreeMap<String, Encoder> = BTreeMap::new();
-        let mut totals = [0u64; FIELD_COUNT];
-        let mut lengths = Vec::with_capacity(catalog.works.len());
-        let mut facets = HashMap::<String, Vec<usize>>::new();
-        for (doc, work) in catalog.works.iter().enumerate() {
-            let mut document: HashMap<String, [Vec<u32>; FIELD_COUNT]> = HashMap::new();
-            let mut count = [0u32; FIELD_COUNT];
-            for (field, values) in fields(work).into_iter().enumerate() {
-                let mut position = 0;
-                for value in values {
-                    let mut next = position;
-                    for token in tokens(value) {
-                        let offset = position + token.position;
-                        document.entry(token.term).or_default()[field].push(offset);
-                        next = offset + 1;
-                        count[field] += 1;
-                    }
-                    // A position gap prevents phrase matches across different authors or variants.
-                    position = next + 1;
-                }
-                totals[field] += u64::from(count[field]);
-            }
-            for (term, positions) in document {
-                encoders
-                    .entry(term)
-                    .or_insert_with(|| Encoder {
-                        bytes: Vec::new(),
-                        last: 0,
-                    })
-                    .append(doc, &positions);
-            }
-            lengths.push(count);
-            let paper = work.primary();
-            let mut add = |key: String| {
-                let rows = facets.entry(key).or_default();
-                if rows.last() != Some(&doc) {
-                    rows.push(doc);
-                }
-            };
-            for member in &work.members {
-                add(format!("source:{}", member.receipt.provider.name()));
-                for author in &member.record.authors {
-                    add(format!("author:{}", normalized(&author.name)));
-                    if let Some(id) = &author.id {
-                        add(format!("author:{}", normalized(id)));
-                    }
-                }
-                if let Some(venue) = &member.record.venue {
-                    add(format!("venue:{}", normalized(venue)));
-                }
-                if let Some(id) = &member.record.venue_id {
-                    add(format!("venue:{}", normalized(id)));
-                }
-                if let Some(subject) = &member.record.subject {
-                    add(format!("subject:{}", normalized(subject)));
-                }
-            }
-            if work.access().is_some() {
-                add("oa:true".into());
-            } else {
-                add("oa:false".into());
-            }
-            add(format!(
-                "kind:{}",
-                format!("{:?}", paper.kind).to_ascii_lowercase()
-            ));
-        }
+        let mut encoders = BTreeMap::new();
+        let lengths = catalog
+            .works
+            .iter()
+            .enumerate()
+            .map(|(row, work)| index_work(work, row, &mut encoders))
+            .collect();
         let mut bytes = Vec::new();
         let mut lexicon = BTreeMap::new();
         for (term, encoder) in encoders {
@@ -303,14 +416,96 @@ impl Segment {
             bytes.extend(encoder.bytes);
             lexicon.insert(term, (start, bytes.len()));
         }
+        Self::assemble(catalog, lexicon, bytes, lengths)
+    }
+
+    fn assemble(
+        catalog: &Catalog,
+        lexicon: BTreeMap<String, (usize, usize)>,
+        bytes: Vec<u8>,
+        lengths: Vec<[u32; FIELD_COUNT]>,
+    ) -> Self {
+        let mut totals = [0u64; FIELD_COUNT];
+        for length in &lengths {
+            for (total, count) in totals.iter_mut().zip(length) {
+                *total += u64::from(*count);
+            }
+        }
         let averages = totals.map(|total| (total as f64 / lengths.len().max(1) as f64).max(1.0));
         Self {
             lexicon,
             bytes,
             lengths,
             averages,
-            facets,
+            facets: current_facets(catalog),
         }
+    }
+
+    /// Reuse packed field frames for works whose searchable projection survived unchanged.
+    /// The merged index uses the current catalog's ordered ordinals and normal query format.
+    pub(crate) fn refresh(
+        &self,
+        old_catalog: &Catalog,
+        catalog: &Catalog,
+    ) -> Option<(Self, usize)> {
+        let mut old_to_new = vec![None; old_catalog.works.len()];
+        let mut lengths = vec![None; catalog.works.len()];
+        let mut old = old_catalog.works.iter().enumerate().peekable();
+        let mut reused = 0;
+        for (row, work) in catalog.works.iter().enumerate() {
+            while old.peek().is_some_and(|(_, item)| item.id < work.id) {
+                old.next();
+            }
+            if let Some(&(old_row, old_work)) = old.peek() {
+                if old_work.id == work.id && fields(old_work) == fields(work) {
+                    old_to_new[old_row] = Some(row);
+                    lengths[row] = Some(self.lengths[old_row]);
+                    reused += 1;
+                }
+            }
+        }
+        if reused == 0
+            || reused < catalog.works.len().div_ceil(2)
+            || reused < old_catalog.works.len().div_ceil(2)
+        {
+            return None;
+        }
+        let identity_rows = old_to_new
+            .iter()
+            .enumerate()
+            .all(|(row, mapped)| *mapped == Some(row));
+        let mut changed = BTreeMap::new();
+        let lengths = lengths
+            .into_iter()
+            .zip(&catalog.works)
+            .enumerate()
+            .map(|(row, (known, work))| {
+                known.unwrap_or_else(|| index_work(work, row, &mut changed))
+            })
+            .collect();
+        let terms: std::collections::BTreeSet<_> =
+            self.lexicon.keys().chain(changed.keys()).collect();
+        let mut bytes = Vec::with_capacity(self.bytes.len());
+        let mut lexicon = BTreeMap::new();
+        for term in terms {
+            let previous = self
+                .lexicon
+                .get(term)
+                .map_or(&[][..], |&(start, end)| &self.bytes[start..end]);
+            let delta = changed
+                .get(term)
+                .map_or(&[][..], |entry| entry.bytes.as_slice());
+            let start = bytes.len();
+            if identity_rows && delta.is_empty() {
+                bytes.extend_from_slice(previous);
+            } else {
+                merge_term(previous, delta, &old_to_new, &mut bytes).ok()?;
+            }
+            if bytes.len() != start {
+                lexicon.insert(term.clone(), (start, bytes.len()));
+            }
+        }
+        Some((Self::assemble(catalog, lexicon, bytes, lengths), reused))
     }
 
     pub fn postings(&self, term: &str) -> Postings<'_> {

@@ -311,10 +311,13 @@ fn source_is_provider(provider: Provider, value: &str) -> bool {
         Provider::Crossref => u.host_str() == Some("api.crossref.org"),
         Provider::Openalex => u.host_str() == Some("api.openalex.org"),
         Provider::Arxiv => matches!(u.host_str(), Some("arxiv.org" | "export.arxiv.org")),
-        Provider::Pmc => matches!(
-            u.host_str(),
-            Some("pmc.ncbi.nlm.nih.gov" | "www.ncbi.nlm.nih.gov")
-        ),
+        Provider::Pmc => {
+            matches!(
+                u.host_str(),
+                Some("pmc.ncbi.nlm.nih.gov" | "www.ncbi.nlm.nih.gov")
+            ) || (u.host_str() == Some("eutils.ncbi.nlm.nih.gov")
+                && u.path() == "/entrez/eutils/efetch.fcgi")
+        }
         Provider::Synthetic => false,
     })
 }

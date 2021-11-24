@@ -132,6 +132,8 @@ impl IntoResponse for ApiError {
 #[derive(Deserialize)]
 struct Search {
     q: Option<String>,
+    natural: Option<bool>,
+    filters: Option<String>,
     rank: Option<Rank>,
     limit: Option<usize>,
     offset: Option<usize>,
@@ -151,12 +153,21 @@ async fn search(
     };
     let result = app
         .apply(scope, move |engine, _| {
-            engine.search(
-                args.q.as_deref().unwrap_or_default(),
-                args.rank.unwrap_or_default(),
-                args.limit.unwrap_or(15),
-                args.offset.unwrap_or(0),
-            )
+            let query = args.q.as_deref().unwrap_or_default();
+            let rank = args.rank.unwrap_or_default();
+            let limit = args.limit.unwrap_or(15);
+            let offset = args.offset.unwrap_or(0);
+            if args.natural.unwrap_or_default() {
+                engine.natural_search(
+                    query,
+                    args.filters.as_deref().unwrap_or_default(),
+                    rank,
+                    limit,
+                    offset,
+                )
+            } else {
+                engine.search(query, rank, limit, offset)
+            }
         })
         .await?;
     Ok(Json(result))

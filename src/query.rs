@@ -165,29 +165,7 @@ fn atom(value: &str, quoted: bool) -> Result<Option<Atom>> {
             "phrase limit is 12 terms and topic expansion takes one term".into(),
         ));
     }
-    if !quoted
-        && !expand
-        && field.is_none()
-        && terms.len() == 1
-        && matches!(
-            terms[0].as_str(),
-            "a" | "an"
-                | "the"
-                | "of"
-                | "for"
-                | "on"
-                | "and"
-                | "in"
-                | "to"
-                | "is"
-                | "what"
-                | "how"
-                | "are"
-                | "about"
-                | "papers"
-                | "research"
-        )
-    {
+    if !quoted && !expand && field.is_none() && terms.len() == 1 && common_word(&terms[0]) {
         return Ok(None);
     }
     Ok(Some(Atom::Text {
@@ -198,7 +176,94 @@ fn atom(value: &str, quoted: bool) -> Result<Option<Atom>> {
     }))
 }
 
+fn common_word(term: &str) -> bool {
+    matches!(
+        term,
+        "a" | "an"
+            | "the"
+            | "of"
+            | "for"
+            | "on"
+            | "and"
+            | "in"
+            | "to"
+            | "is"
+            | "what"
+            | "how"
+            | "are"
+            | "about"
+            | "papers"
+            | "research"
+    )
+}
+
 impl Query {
+    pub(crate) fn natural(input: &str, required: &str) -> Result<(Self, usize)> {
+        if input.len() > 1024 {
+            return Err(Error::Invalid("query exceeds 1,024 bytes".into()));
+        }
+        let mut query = Self::parse(required)?;
+        let required_count = query.clauses.len();
+        let words: std::collections::BTreeSet<_> = tokens(input)
+            .into_iter()
+            .map(|token| token.term)
+            .filter(|term| {
+                !common_word(term)
+                    && !matches!(
+                        term.as_str(),
+                        "can"
+                            | "could"
+                            | "which"
+                            | "does"
+                            | "doesn"
+                            | "do"
+                            | "did"
+                            | "be"
+                            | "been"
+                            | "being"
+                            | "that"
+                            | "this"
+                            | "these"
+                            | "those"
+                            | "their"
+                            | "there"
+                            | "with"
+                            | "from"
+                            | "using"
+                            | "into"
+                            | "was"
+                            | "were"
+                            | "find"
+                            | "while"
+                            | "when"
+                            | "who"
+                            | "or"
+                            | "it"
+                    )
+            })
+            .collect();
+        if words.len() > 40 {
+            return Err(Error::Invalid(
+                "natural query exceeds 40 distinct terms".into(),
+            ));
+        }
+        if words.is_empty() && !input.trim().is_empty() {
+            return Err(Error::Invalid(
+                "natural query has no searchable terms".into(),
+            ));
+        }
+        query.clauses.extend(words.into_iter().map(|term| Clause {
+            negative: false,
+            alternatives: vec![Atom::Text {
+                terms: vec![term],
+                field: None,
+                expand: false,
+                phrase: false,
+            }],
+        }));
+        Ok((query, required_count))
+    }
+
     pub fn parse(input: &str) -> Result<Self> {
         if !input.contains(char::is_whitespace) {
             if let Some(id) = crate::model::doi_id(input) {

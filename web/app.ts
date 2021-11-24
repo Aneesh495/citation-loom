@@ -62,8 +62,9 @@ function mount(parent: HTMLElement, child: HTMLElement | null): void {
   if (child) parent.append(child);
 }
 
-const providers: Record<string,string> = { crossref:"Crossref", openalex:"OpenAlex", arxiv:"arXiv", pmc:"PubMed Central", synthetic:"Synthetic fixture" };
+const providers: Record<string,string> = { crossref:"Crossref", openalex:"OpenAlex", arxiv:"arXiv", pmc:"PubMed Central", litsearch:"LitSearch", synthetic:"Synthetic fixture" };
 const query = $<HTMLInputElement>("query");
+const searchMode = $<HTMLSelectElement>("search-mode");
 const asOf = $<HTMLInputElement>("as-of");
 const subject = $<HTMLSelectElement>("subject");
 const source = $<HTMLSelectElement>("source");
@@ -255,11 +256,17 @@ async function search(offset: number, preserveSnapshot = false): Promise<void> {
   notice("error","");
   notice("suggestions","");
   activeQuery = query.value.trim();
-  const parts = [activeQuery];
+  const parts: string[] = [];
   if (subject.value) parts.push(`subject:"${subject.value.replaceAll('"',"")}"`);
   if (source.value) parts.push(`source:${source.value}`);
   if (openOnly.checked) parts.push("oa:true");
-  args.set("q",parts.filter(Boolean).join(" "));
+  if (searchMode.value === "natural") {
+    args.set("q",activeQuery);
+    args.set("natural","true");
+    args.set("filters",parts.join(" "));
+  } else {
+    args.set("q",[activeQuery,...parts].filter(Boolean).join(" "));
+  }
   args.set("rank",rank.value);
   args.set("limit",String(pageSize));
   args.set("offset",String(offset));
@@ -481,12 +488,12 @@ function switchTab(open: boolean): void {
 }
 
 $<HTMLFormElement>("search").addEventListener("submit",event => { event.preventDefault(); void search(0); });
-for (const control of [asOf,subject,source,openOnly,rank]) control.addEventListener("change",() => { void search(0); });
+for (const control of [asOf,subject,source,openOnly,rank,searchMode]) control.addEventListener("change",() => { void search(0); });
 for (const example of document.querySelectorAll<HTMLButtonElement>("[data-example]")) {
   example.addEventListener("click",() => { query.value = example.dataset.example ?? ""; void search(0); });
 }
 $("reset-filters").addEventListener("click",() => {
-  asOf.value = ""; subject.value = ""; source.value = ""; openOnly.checked = false; rank.value = "hybrid";
+  searchMode.value = "structured"; asOf.value = ""; subject.value = ""; source.value = ""; openOnly.checked = false; rank.value = "hybrid";
   void search(0);
 });
 $("latest").addEventListener("click",() => { asOf.value = ""; void search(0); });

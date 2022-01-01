@@ -10,7 +10,7 @@ npx playwright install chromium
 make browser
 ```
 
-`make acceptance` writes a source-bound capture and ordinary checksum under `.local/evidence`. `make verify` checks the capture with an independent Python oracle and seven semantic negative controls. The hosted workflow also runs the browser tests on Linux. `make release` assembles a platform tarball, replays the unpacked executable in a temporary directory and checks both tarball digests. Publication is staged through GitHub Releases.
+`make acceptance` writes a source-bound capture and ordinary checksum under `.local/evidence`. `make verify` checks the capture with an independent Python oracle and eight semantic negative controls. The hosted workflow also runs the browser tests on Linux. `make release` assembles a platform tarball, replays the unpacked executable in a temporary directory and checks both tarball digests. Publication is staged through GitHub Releases.
 
 ## Feed replay
 
@@ -65,10 +65,21 @@ citation-loom --db loom.db search 'title:"city analogues"'
 citation-loom --db loom.db index clear
 ```
 
-Preparation stores one compressed index inside the ledger. Pass the same `--as-of` and optional `--generation` to prepare and search a historical view. A missing or invalid prepared index falls back to normal search. After ingest, the latest generation needs a new preparation. Older prepared generations remain explicit query targets until the slot is replaced or revoked. Limits are 512 MiB encoded before compression and 128 MiB compressed. SQLite may retain free pages for reuse after clearing the slot.
+Preparation stores one compressed index inside the ledger. Pass the same `--as-of` and optional `--generation` to prepare and search a historical view. A missing or invalid prepared index falls back to normal search. After ingest, run preparation for the latest generation. If the older prepared snapshot shares the cutoff date and rights epoch, unchanged lexical fields can reuse their positions. A large change, a missing base or a corrupt base triggers a clean build. Older prepared generations remain explicit query targets until the slot is replaced or revoked. Limits are 512 MiB encoded before compression and 128 MiB compressed. The preparation output reports the base generation, reused work count and tokenized work count. SQLite may retain free pages for reuse after clearing the slot.
 
-The first use of Preview 2 upgrades a schema 1 ledger to database schema 2. The normalized event schema stays at 1. Keep a copy of a schema 1 ledger before upgrade if you need to open it with Preview 1.
+The first use of Preview 2 and later upgrade a schema 1 ledger to database schema 2. The normalized event schema stays at 1. Preview 3 can read Preview 2 prepared snapshots. Keep a copy of a schema 1 ledger before upgrade if you need to open it with Preview 1.
 
 ## Index licensed PMC prose
 
 Use the official PMC OAI-PMH endpoint to obtain JATS. The normal importer indexes eligible abstracts. To index a bounded plain-text body instead, add `--licensed-body` to `provider pmc FILE --source PAGE_URL --observed YYYY-MM-DD`. When no eligible body fits the size limit, the importer falls back to an eligible abstract. [PMC OAI-PMH policy](https://pmc.ncbi.nlm.nih.gov/tools/oai/).
+
+
+## Corpus and ranking evidence
+
+The publisher-date demo is small and ships in the executable. The larger evidence workloads run separately. The PMC batch tool stores auditable response pages privately and ingests them through the normal provider command. The LitSearch tool imports metadata only and applies no text licenses to that projection.
+
+```sh
+python3 tools/pmc_corpus.py capture .local/pmc-captures --limit 2800
+python3 tools/pmc_corpus.py ingest .local/pmc-captures target/release/citation-loom .local/corpus.db
+python3 tools/litsearch_eval.py --help
+```

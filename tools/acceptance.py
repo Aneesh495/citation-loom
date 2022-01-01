@@ -14,7 +14,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
 SOURCE = re.compile(r"[0-9a-f]{40}")
-SCHEMA = 2
+SCHEMA = 3
 ORIGINAL = "doi:10.1371/journal.pone.0217592"
 CORRECTION = "doi:10.1371/journal.pone.0224120"
 ARXIV = "arxiv:1706.03762"
@@ -104,6 +104,33 @@ def rating_metrics(judgments, results):
     return {key: sum(v[key] for v in values)/len(values) for key in values[0] if key!="id"}
 
 
+def refresh_run(binary, folder):
+    db = pathlib.Path(folder) / "refresh.db"
+    cli(binary,db,"ingest",FIXTURES / "toy-initial.json")
+    pre = cli(binary,db,"index","prepare")
+    edits = [e for e in read("toy-updates.json") if e["key"] in ("toy:alpha", "toy:other")]
+    inserted = copy.deepcopy(edits[0])
+    inserted["key"] = "toy:aardvark"
+    inserted["record"]["title"] = "Quantum tide predictor"
+    inserted["record"]["references"] = ["toy:beta"]
+    edits.append(inserted)
+    path = pathlib.Path(folder) / "refresh.json"
+    path.write_bytes(bytes_of(edits))
+    batch = cli(binary,db,"ingest",path)
+    updated = cli(binary,db,"index","prepare")
+    reopened = cli(binary,db,"index","status")
+    queries = ("title:quantum", "title:archival", "archivl", "cites:toy:beta", "year:2022 subject:climate")
+    incremental = [search(binary,db,q) for q in queries]
+    incremental_size = cli(binary,db,"stats")
+    fresh = cli(binary,db,"index","clear")
+    rebuilt = cli(binary,db,"index","prepare")
+    clean = [search(binary,db,q) for q in queries]
+    clean_size = cli(binary,db,"stats")
+    return {"base":pre,"batch":batch,"updated":updated,"reopened":reopened,"cleared":fresh,
+            "clean":rebuilt,"queries":queries,"incremental_results":incremental,"clean_results":clean,
+            "incremental_sizes":incremental_size,"clean_sizes":clean_size}
+
+
 def run(binary, source):
     require(SOURCE.fullmatch(source), "expected exact Git source SHA")
     with tempfile.TemporaryDirectory(prefix="citation-loom-acceptance-") as folder:
@@ -163,7 +190,9 @@ def run(binary, source):
         sensitivity = {
             "year": search(binary,provider,'title:"city analogues" year:2019'),
             "subject": search(binary,provider,'title:"city analogues" subject:computing'),
-            "uncollapsed": search(binary,provider,'title:"city analogues" source:pmc'),
+            "pmc_filter": search(binary,provider,'title:"city analogues" source:pmc'),
+            "venue": search(binary,provider,'title:"city analogues" venue:"PLOS ONE"'),
+            "year_excluded": search(binary,provider,'title:"city analogues" year:2018'),
         }
         bench = cli(binary,provider,"bench",FIXTURES/"benchmark.txt","--repeats",15)
         prepared = {
@@ -182,13 +211,17 @@ def run(binary, source):
         prepared["revoked"] = cli(binary,provider,"revoke","pmc:PMC4749320","--reason","archive rights fixture")
         prepared["revoked_status"] = cli(binary,provider,"index","status","--generation",1)
         prepared["revoked_text_query"] = search(binary,provider,'title:houston text:"heat index"')
+        sensitivity["review"] = cli(binary,provider,"review","pmc:PMC6619606","openalex:W2960633364","split",
+                                    "--observed","2026-12-23","--reason","measure duplicate sensitivity")
+        sensitivity["split_query"] = search(binary,provider,'title:"city analogues"')
+        refresh = refresh_run(binary, folder)
     return {
         "schema":SCHEMA,"source":source,"inputs":inputs(),"load":load,"replay":replay,
         "golden":golden,"temporal":temporal,"split":split,"split_current":split_current,
         "split_old":split_old,"rollback":rollback,"rolled":rolled,"refused_write":refused_write,
         "resume":resume,"revoked":revoked,"incompatible":incompatible,"late":late,
         "provider":official,"ranking":ranking,"metrics":{r:rating_metrics(judgments,ranking[r]) for r in RANKS},
-        "sensitivity":sensitivity,"benchmark":bench,"prepared":prepared,
+        "sensitivity":sensitivity,"benchmark":bench,"prepared":prepared,"refresh":refresh,
     }
 
 
@@ -305,6 +338,21 @@ def verify(payload, source):
             and prepared["revoked_status"] is None, "prepared index crossed scope, corruption or rights boundary")
     require(prepared["revoked"]["revocation_epoch"]==1, "revocation did not advance rights")
     verify_search(prepared["revoked_text_query"],set())
+    refresh = payload["refresh"]
+    require(refresh["base"]["refresh"]=={"base_generation":None,"reused_works":0,"tokenized_works":5},
+            "unexpected initial index record scope")
+    require(refresh["batch"]["inserted"]==3 and refresh["updated"]==refresh["reopened"],
+            "changed prepared index did not survive restart")
+    require(refresh["updated"]["refresh"]=={"base_generation":1,"reused_works":3,"tokenized_works":2},
+            "incremental work counts do not match the changed fixture")
+    require(refresh["cleared"]["cleared"] and refresh["clean"]["refresh"]["reused_works"]==0,
+            "control did not force a clean rebuild")
+    require(refresh["incremental_results"]==refresh["clean_results"] and refresh["incremental_sizes"]==refresh["clean_sizes"],
+            "prepared refresh differs from clean index")
+    verify_search(refresh["incremental_results"][0],{"toy:aardvark"})
+    verify_search(refresh["incremental_results"][1],set())
+    require("archival" not in refresh["incremental_results"][2]["suggestions"].get("archivl",[]),
+            "deleted term remained in the prepared vocabulary")
     judgments = read("judgments.json")
     for rank in RANKS:
         for result in payload["ranking"][rank]:
@@ -314,7 +362,10 @@ def verify(payload, source):
         require(payload["metrics"][rank]==observed, "reported metrics differ from ranked judgments")
     verify_search(payload["sensitivity"]["year"],{ORIGINAL,CORRECTION})
     verify_search(payload["sensitivity"]["subject"],set())
-    verify_search(payload["sensitivity"]["uncollapsed"],{ORIGINAL,CORRECTION})
+    verify_search(payload["sensitivity"]["pmc_filter"],{ORIGINAL,CORRECTION})
+    verify_search(payload["sensitivity"]["venue"],{ORIGINAL,CORRECTION})
+    verify_search(payload["sensitivity"]["year_excluded"],set())
+    verify_search(payload["sensitivity"]["split_query"],{ORIGINAL,CORRECTION,"pmc:PMC6619606"})
     benchmark = payload["benchmark"]
     queries = (FIXTURES/"benchmark.txt").read_text().splitlines()
     expected = {(i,rank,q) for i in range(15) for rank in RANKS for q in queries}
@@ -357,8 +408,12 @@ def controls(payload, source):
         data["provider"]["houston_old_trail"].append(next(e for e in data["provider"]["houston_new_trail"] if e["kind"]=="corrects"))
     def revoked_prepared_index(data):
         data["prepared"]["revoked_status"]=data["prepared"]["reopened"]
+    def inflate_posting_reuse(data):
+        altered = data["refresh"]["updated"]["refresh"]
+        altered["reused_works"],altered["tokenized_works"]=4,1
+        data["refresh"]["reopened"]["refresh"] = altered.copy()
     checks = {}
-    for mutation in (late_citation,collapse,early_source,stale_rights,inflate_recall,old_houston_correction,revoked_prepared_index):
+    for mutation in (late_citation,collapse,early_source,stale_rights,inflate_recall,old_houston_correction,revoked_prepared_index,inflate_posting_reuse):
         changed = copy.deepcopy(payload)
         mutation(changed)
         with tempfile.TemporaryDirectory(prefix="citation-loom-control-") as temp:

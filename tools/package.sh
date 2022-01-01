@@ -4,7 +4,7 @@ binary="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 evidence="$(cd "$2" && pwd)"
 source="$(git rev-parse HEAD)"
 version="$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)"
-tag="${LOOM_TAG:-v${version}-preview.2}"
+tag="${LOOM_TAG:-v${version}-preview.3}"
 if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?$ ]]; then
   echo "Invalid release tag" >&2
   exit 1

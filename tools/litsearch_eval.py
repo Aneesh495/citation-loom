@@ -9,6 +9,7 @@ import math
 import pathlib
 import re
 import select
+import sqlite3
 import subprocess
 import urllib.error
 import urllib.parse
@@ -109,16 +110,24 @@ def pinned(directory):
     return manifest
 
 
-def normalized(data, source, observed):
+def identity_and_title(data):
     number = data["corpusid"]
     title = data["title"].strip() if isinstance(data["title"],str) else ""
-    if not isinstance(number,int) or number <= 0 or not title or len(title.encode())>4096:
+    if not isinstance(number,int) or number <= 0 or not title or len(title.encode()) > 4096:
         return None
+    return f"s2:{number}", title
+
+
+def normalized(data, source, observed):
+    identity = identity_and_title(data)
+    if identity is None:
+        return None
+    key, title = identity
     targets = data["citations"]
     if targets is not None:
         targets = sorted({f"s2:{item}" for item in targets if isinstance(item,int) and item > 0})[:4096]
     return {
-        "schema":1,"key":f"s2:{number}","action":"upsert",
+        "schema":1,"key":key,"action":"upsert",
         "receipt":{"provider":"litsearch","source":source["source"],"raw_sha256":source["sha256"],
                    "date_basis":"observed","effective_at":observed,"observed_at":observed},
         "record":{"title":title,"kind":"article","authors":[],"venue":None,"venue_id":None,"subject":"computing",
@@ -155,6 +164,26 @@ def ingest(directory, binary, db):
                 flush()
     flush()
     print(json.dumps(totals,indent=2))
+
+
+def coverage(directory, manifest, queries):
+    identities = set()
+    scanned = 0
+    absent = collections.Counter()
+    for name, receipt in manifest["corpus"].items():
+        path = directory/name
+        if digest(path.read_bytes()) != receipt["sha256"]:
+            raise RuntimeError(f"projection changed: {name}")
+        for data in records(path):
+            scanned += 1
+            valid = identity_and_title(data)
+            if valid is not None:
+                identities.add(valid[0])
+    for row in queries:
+        absent[row["query_set"]] += sum(f"s2:{n}" not in identities for n in row["corpusids"])
+    return identities, {"projection_rows":scanned,"indexed_works":len(identities),
+                        "excluded_rows":scanned-len(identities),"missing_target_occurrences":sum(absent.values()),
+                        "missing_targets_by_cohort":dict(absent)}
 
 
 def api(base, path, **params):
@@ -200,6 +229,11 @@ def run(directory,binary,db,output,source):
     queries=list(records(directory/"queries.jsonl"))
     if collections.Counter(q["query_set"] for q in queries) != COUNTS:
         raise RuntimeError("LitSearch question cohorts changed")
+    ids, accounting = coverage(directory, manifest, queries)
+    with sqlite3.connect(db.resolve().as_uri()+"?mode=ro", uri=True) as sql:
+        archived = {key for (key,) in sql.execute("SELECT DISTINCT key FROM events")}
+    if archived != ids:
+        raise RuntimeError("the evaluation ledger does not match the identified metadata projection")
     child=subprocess.Popen([str(binary.resolve()),"--db",str(db),"serve","--bind","127.0.0.1:0"],
                            stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     try:
@@ -207,7 +241,7 @@ def run(directory,binary,db,output,source):
             raise RuntimeError("the local evaluation server did not start")
         address=re.search(r"http://127\.0\.0\.1:\d+",child.stdout.readline()).group(0)
         collection=api(address,"/api/stats")
-        if collection["with_abstract"] or collection["with_full_text"] or collection["records"]<64000:
+        if collection["with_abstract"] or collection["with_full_text"] or collection["records"]!=len(ids):
             raise RuntimeError("wrong metadata evaluation corpus")
         cases=[]
         for index, query in enumerate(queries):
@@ -226,7 +260,7 @@ def run(directory,binary,db,output,source):
             if (index+1)%100==0:
                 print(f"evaluated {index+1} questions",flush=True)
         result={"schema":1,"source":source,"binary_sha256":digest(binary.read_bytes()),
-                "projection":manifest,"collection":collection,"questions":cases,"metrics":measure(cases)}
+                "projection":manifest,"collection":collection,"coverage":accounting,"questions":cases,"metrics":measure(cases)}
         write(output,result)
     finally:
         child.terminate()
@@ -245,6 +279,9 @@ def verify(directory, output):
     queries=list(records(directory/"queries.jsonl"))
     if collections.Counter(q["query_set"] for q in queries) != COUNTS:
         raise RuntimeError("incorrect LitSearch cohorts")
+    keys, accounting = coverage(directory, manifest, queries)
+    if report["coverage"] != accounting or report["collection"]["records"] != len(keys):
+        raise RuntimeError("index coverage differs from the projection")
     for index,(query,result) in enumerate(zip(queries,report["questions"],strict=True)):
         if (result["number"],result["cohort"],result["query_sha256"],result["gold"])!=(
             index,query["query_set"],digest(query["query"].encode()),sorted({f"s2:{n}" for n in query["corpusids"]})):
@@ -255,7 +292,7 @@ def verify(directory, output):
             hits=outcome["results"]
             if len(hits)!=min(K,outcome["total"]) or len(hits)!=len(set(hits)):
                 raise RuntimeError("invalid ranked result count")
-            if not all(re.fullmatch("s2:[0-9]+",key) for key in hits):
+            if not set(hits).issubset(keys):
                 raise RuntimeError("unexpected work ID in results")
     if measure(report["questions"])!=report["metrics"]:
         raise RuntimeError("reported metrics disagree with ranked answers")

@@ -1,0 +1,126 @@
+[
+  {
+    "schema": 1,
+    "key": "toy:alpha",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "191279eba1c34f4342366881cc514c0a7fac35b47f1a4e3b8418c2e2c17fa67e",
+      "observed_at": "2022-01-01",
+      "effective_at": "2022-01-01",
+      "date_basis": "archived"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Urban heat and tree canopy revised",
+      "kind": "article",
+      "authors": [
+        {
+          "name": "Mira Silva"
+        }
+      ],
+      "venue": "Field Notes",
+      "venue_id": null,
+      "subject": "climate",
+      "published": "2022-01-01",
+      "published_year": 2022,
+      "access": null,
+      "text": {
+        "kind": "abstract",
+        "license": "synthetic",
+        "text": "Street tree canopy cooled exposed plots.",
+        "source": "fixture:toy-v1"
+      },
+      "references": [
+        "toy:beta"
+      ]
+    }
+  },
+  {
+    "schema": 1,
+    "key": "toy:correction",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "f9968e509a855ed8c048ad891a66bf806d31dc65ddfc59a01a13bc0e40efdab8",
+      "observed_at": "2022-01-01",
+      "effective_at": "2022-01-01",
+      "date_basis": "archived"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Correction to urban heat and tree canopy",
+      "kind": "correction",
+      "authors": [
+        {
+          "name": "Mira Silva"
+        }
+      ],
+      "venue": "Field Notes",
+      "venue_id": null,
+      "subject": "climate",
+      "published": "2022-01-01",
+      "published_year": 2022,
+      "access": null,
+      "text": null,
+      "references": [
+        "toy:alpha"
+      ],
+      "relations": [
+        {
+          "kind": "corrects",
+          "target": "toy:alpha"
+        }
+      ]
+    }
+  },
+  {
+    "schema": 1,
+    "key": "toy:withdrawal",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "317bbca46c7434188d657fa290b27c24f4e76b0cddd8efd68ddbc6e5fced20d9",
+      "observed_at": "2023-01-01",
+      "effective_at": "2023-01-01",
+      "date_basis": "archived"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Retraction of coastal cities report",
+      "kind": "retraction",
+      "authors": [
+        {
+          "name": "Editor"
+        }
+      ],
+      "venue": "Field Notes",
+      "venue_id": null,
+      "subject": "climate",
+      "published": "2023-01-01",
+      "published_year": 2023,
+      "access": null,
+      "text": null,
+      "references": null,
+      "relations": [
+        {
+          "kind": "retracts",
+          "target": "toy:beta"
+        }
+      ]
+    }
+  },
+  {
+    "schema": 1,
+    "key": "toy:other",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "1bfc082ef1cd0c72e9325cf2a20d24688541b7e645aecbdeb807979bb8139689",
+      "observed_at": "2023-01-01",
+      "effective_at": "2023-01-01",
+      "date_basis": "archived"
+    },
+    "action": "delete"
+  }
+]

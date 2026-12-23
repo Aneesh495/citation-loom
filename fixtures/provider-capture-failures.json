@@ -1,0 +1,17 @@
+[
+  {
+    "name": "city-analogues-correction",
+    "source": "https://api.crossref.org/works?filter=doi%3A10.1371%2Fjournal.pone.0224120&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense",
+    "reason": "Command '['curl', '--fail', '--silent', '--show-error', '--max-time', '25', '--max-filesize', '4194304', 'https://api.crossref.org/works?filter=doi%3A10.1371%2Fjournal.pone.0224120&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense']' returned non-zero exit status 56."
+  },
+  {
+    "name": "houston-correction",
+    "source": "https://api.crossref.org/works?filter=doi%3A10.1371%2Fjournal.pone.0151226&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense",
+    "reason": "Command '['curl', '--fail', '--silent', '--show-error', '--max-time', '25', '--max-filesize', '4194304', 'https://api.crossref.org/works?filter=doi%3A10.1371%2Fjournal.pone.0151226&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense']' returned non-zero exit status 56."
+  },
+  {
+    "name": "transformers",
+    "source": "https://api.crossref.org/works?filter=doi%3A10.48550%2Farxiv.1706.03762&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense",
+    "reason": "empty Crossref response"
+  }
+]

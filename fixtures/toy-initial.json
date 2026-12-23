@@ -1,0 +1,219 @@
+[
+  {
+    "schema": 1,
+    "key": "toy:alpha",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "0ba8e58f286543315ba2fe316d72c4f937eda79109a8334ff8125362ebc3b7d1",
+      "observed_at": "2020-01-01",
+      "effective_at": "2020-01-01",
+      "date_basis": "archived"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Urban heat and tree canopy",
+      "kind": "article",
+      "authors": [
+        {
+          "name": "Mira Silva"
+        }
+      ],
+      "venue": "Field Notes",
+      "venue_id": null,
+      "subject": "climate",
+      "published": "2020-01-01",
+      "published_year": 2020,
+      "access": null,
+      "text": {
+        "kind": "abstract",
+        "license": "synthetic",
+        "text": "Street tree canopy cooled summer nights.",
+        "source": "fixture:toy-v1"
+      },
+      "references": [
+        "toy:beta",
+        "toy:gamma"
+      ]
+    }
+  },
+  {
+    "schema": 1,
+    "key": "toy:beta",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "b105cb45bd9bcfeee47e3243a3e86b7baa74dac14512b922aba1e9bd7d1a7c24",
+      "observed_at": "2019-01-01",
+      "effective_at": "2019-01-01",
+      "date_basis": "archived"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Night cooling in coastal cities",
+      "kind": "article",
+      "authors": [
+        {
+          "name": "Theo Miller"
+        }
+      ],
+      "venue": "Field Notes",
+      "venue_id": null,
+      "subject": "climate",
+      "published": "2019-01-01",
+      "published_year": 2019,
+      "access": null,
+      "text": {
+        "kind": "abstract",
+        "license": "synthetic",
+        "text": "Urban heat was measured near the shore.",
+        "source": "fixture:toy-v1"
+      },
+      "references": [
+        "toy:gamma"
+      ]
+    }
+  },
+  {
+    "schema": 1,
+    "key": "toy:gamma",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "165502852ec34ec570e6815dc30e7b4ce7623f51227d2240e6f21193cc4456fc",
+      "observed_at": "2018-01-01",
+      "effective_at": "2018-01-01",
+      "date_basis": "archived"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Thermal baselines for cities",
+      "kind": "article",
+      "authors": [
+        {
+          "name": "Iris Lane"
+        }
+      ],
+      "venue": "Field Notes",
+      "venue_id": null,
+      "subject": "climate",
+      "published": "2018-01-01",
+      "published_year": 2018,
+      "access": null,
+      "text": {
+        "kind": "abstract",
+        "license": "synthetic",
+        "text": "Radiometers measured surface temperature.",
+        "source": "fixture:toy-v1"
+      },
+      "references": [
+        "toy:alpha"
+      ]
+    }
+  },
+  {
+    "schema": 1,
+    "key": "toy:other",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "27a867a5a97efa2074cd1562f50eb47c21340ffbb9de49dc3123238cf9b8bc00",
+      "observed_at": "2020-01-01",
+      "effective_at": "2020-01-01",
+      "date_basis": "archived"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Urban design and archival heat",
+      "kind": "article",
+      "authors": [
+        {
+          "name": "Alex Cole"
+        }
+      ],
+      "venue": "Field Notes",
+      "venue_id": null,
+      "subject": "planning",
+      "published": "2020-01-01",
+      "published_year": 2020,
+      "access": null,
+      "text": {
+        "kind": "abstract",
+        "license": "synthetic",
+        "text": "Surveys documented policy.",
+        "source": "fixture:toy-v1"
+      },
+      "references": []
+    }
+  },
+  {
+    "schema": 1,
+    "key": "toy:repost",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "a9460424008333709818a48a57bbdf15bb683b822e1597db2b4701bcf301bbbd",
+      "observed_at": "2020-03-01",
+      "effective_at": "2020-03-01",
+      "date_basis": "archived"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Urban heat and tree canopy",
+      "kind": "article",
+      "authors": [
+        {
+          "name": "Mira Silva"
+        }
+      ],
+      "venue": "Field Notes",
+      "venue_id": null,
+      "subject": "climate",
+      "published": "2020-01-01",
+      "published_year": 2020,
+      "access": null,
+      "text": {
+        "kind": "abstract",
+        "license": "synthetic",
+        "text": "Repository copy.",
+        "source": "fixture:toy-v1"
+      },
+      "references": [
+        "toy:beta"
+      ],
+      "aliases": [
+        "toy:alpha"
+      ]
+    }
+  },
+  {
+    "schema": 1,
+    "key": "toy:unknown",
+    "receipt": {
+      "provider": "synthetic",
+      "source": "fixture:toy-v1",
+      "raw_sha256": "e0e2585510dc503d5a69744ef0f0bec377bd9a35c7c86fdf372697ef3fd4dc9e",
+      "observed_at": "2020-01-01",
+      "effective_at": null,
+      "date_basis": "unknown"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Unknown dates and old maps",
+      "kind": "article",
+      "authors": [
+        {
+          "name": "Jules Lee"
+        }
+      ],
+      "venue": "Field Notes",
+      "venue_id": null,
+      "subject": "climate",
+      "published": "2020-01-01",
+      "published_year": 2020,
+      "access": null,
+      "text": null,
+      "references": null
+    }
+  }
+]

@@ -1,0 +1,192 @@
+use citation_loom::engine::{bibtex, Engine};
+use citation_loom::model::{Error, Event};
+use citation_loom::query::Rank;
+use citation_loom::store::{Checkpoint, Decision, Review, Store};
+
+fn fixture() -> (Store, Vec<Event>, Vec<Event>) {
+    (
+        Store::open(":memory:").unwrap(),
+        serde_json::from_str(include_str!("../fixtures/toy-initial.json")).unwrap(),
+        serde_json::from_str(include_str!("../fixtures/toy-updates.json")).unwrap(),
+    )
+}
+
+fn hits(engine: &Engine, q: &str) -> Vec<String> {
+    engine
+        .search(q, Rank::Hybrid, 20, 0)
+        .unwrap()
+        .hits
+        .into_iter()
+        .map(|h| h.id)
+        .collect()
+}
+
+#[test]
+fn golden_queries_and_direction() {
+    let (mut store, initial, updates) = fixture();
+    store.ingest(&initial, None).unwrap();
+    store.ingest(&updates, None).unwrap();
+    let old = Engine::build(
+        store
+            .view(None, Some("2021-06-01".parse().unwrap()))
+            .unwrap(),
+    );
+    let now = Engine::build(store.view(None, None).unwrap());
+
+    assert_eq!(hits(&old, r#"title:"urban heat""#), ["toy:alpha"]);
+    assert_eq!(
+        hits(&old, r#"author:"Mira Silva" year:2020 subject:climate"#),
+        ["toy:alpha"]
+    );
+    assert_eq!(hits(&old, "cites:toy:gamma"), ["toy:alpha", "toy:beta"]);
+    assert_eq!(hits(&now, "cites:toy:gamma"), ["toy:beta"]);
+    assert_eq!(hits(&now, "citedby:toy:alpha"), ["toy:beta"]);
+    assert_eq!(hits(&now, "retracted:true"), ["toy:beta"]);
+    assert_eq!(hits(&now, "title:canopy -kind:correction"), ["toy:alpha"]);
+    assert_eq!(
+        hits(&old, "title:archival OR title:thermal"),
+        ["toy:gamma", "toy:other"]
+    );
+    assert!(hits(&old, "title:unknown").is_empty());
+    assert_eq!(hits(&now, "title:unknown"), ["toy:unknown"]);
+    assert_eq!(old.work("toy:alpha").unwrap().members.len(), 2);
+    assert!(old
+        .trail("toy:alpha", 1)
+        .unwrap()
+        .iter()
+        .any(|e| e.from == "toy:alpha" && e.to == "toy:gamma"));
+    assert!(now
+        .trail("toy:alpha", 1)
+        .unwrap()
+        .iter()
+        .any(|e| e.kind == "corrects"));
+    assert!(now.search("year:2024..2020", Rank::Hybrid, 20, 0).is_err());
+    assert!(now
+        .search("title:\"urban heat", Rank::Hybrid, 20, 0)
+        .is_err());
+    assert!(now.search("heat OR", Rank::Hybrid, 20, 0).is_err());
+    let spelling = now.search("canpoy", Rank::Hybrid, 20, 0).unwrap();
+    assert!(spelling.suggestions["canpoy"].contains(&"canopy".to_string()));
+    assert!(now
+        .search("text:cooled", Rank::Metadata, 20, 0)
+        .unwrap()
+        .hits
+        .is_empty());
+}
+
+#[test]
+fn checkpoint_conflict_does_not_write_and_restart_retains_cursor() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.db");
+    let (_, initial, updates) = fixture();
+    let mut store = Store::open(&path).unwrap();
+    let cp = Checkpoint {
+        feed: "fixture".into(),
+        expected: None,
+        next: "page-2".into(),
+    };
+    assert_eq!(store.ingest(&initial, Some(&cp)).unwrap().1, initial.len());
+    assert_eq!(store.ingest(&initial, None).unwrap().1, 0);
+    assert!(matches!(
+        store.ingest(&updates, Some(&cp)),
+        Err(Error::Conflict(_))
+    ));
+    drop(store);
+    let mut store = Store::open(&path).unwrap();
+    assert_eq!(
+        store.checkpoint("fixture").unwrap().as_deref(),
+        Some("page-2")
+    );
+    assert_eq!(store.head().unwrap().generation, 1);
+    assert_eq!(
+        store
+            .ingest(
+                &updates,
+                Some(&Checkpoint {
+                    expected: Some("page-2".into()),
+                    next: "end".into(),
+                    ..cp
+                })
+            )
+            .unwrap()
+            .1,
+        updates.len()
+    );
+    store.checkout(Some(1)).unwrap();
+    assert!(matches!(
+        store.ingest(&initial, None),
+        Err(Error::Conflict(_))
+    ));
+    assert_eq!(store.view(None, None).unwrap().events.len(), initial.len());
+    assert_eq!(store.checkout(None).unwrap().generation, 2);
+}
+
+#[test]
+fn revocation_covers_rollback_and_prevents_reingest() {
+    let (mut store, initial, updates) = fixture();
+    store.ingest(&initial, None).unwrap();
+    store.ingest(&updates, None).unwrap();
+    store
+        .revoke("toy:alpha", "fixture rights withdrawn")
+        .unwrap();
+    store
+        .revoke("toy:repost", "fixture rights withdrawn")
+        .unwrap();
+    assert_eq!(store.ingest(&initial, None).unwrap().1, 0);
+    for revision in [Some(1), Some(2), None] {
+        let engine = Engine::build(store.view(revision, None).unwrap());
+        assert_eq!(engine.head.revocation_epoch, 2);
+        assert!(engine.work("toy:alpha").is_err());
+        let export = bibtex(engine.catalog.works.iter());
+        assert!(!export.contains("Urban heat and tree canopy revised"));
+        assert!(!export.contains("Repository copy"));
+    }
+}
+
+#[test]
+fn split_is_dated_and_cannot_merge_a_correction() {
+    let (mut store, initial, updates) = fixture();
+    store.ingest(&initial, None).unwrap();
+    store.ingest(&updates, None).unwrap();
+    let engine = Engine::build(store.view(None, None).unwrap());
+    assert!(engine
+        .catalog
+        .validate_merge("toy:alpha", "toy:correction")
+        .is_err());
+    store
+        .review(Review {
+            left: "toy:alpha".into(),
+            right: "toy:repost".into(),
+            decision: Decision::Split,
+            reason: "fixture reviewers distinguish source records".into(),
+            observed_at: "2024-01-01".parse().unwrap(),
+        })
+        .unwrap();
+    let now = Engine::build(store.view(None, None).unwrap());
+    let old = Engine::build(
+        store
+            .view(None, Some("2020-12-31".parse().unwrap()))
+            .unwrap(),
+    );
+    assert_ne!(
+        now.work("toy:alpha").unwrap().id,
+        now.work("toy:repost").unwrap().id
+    );
+    assert_eq!(
+        old.work("toy:alpha").unwrap().id,
+        old.work("toy:repost").unwrap().id
+    );
+}
+
+#[test]
+fn late_old_revision_cannot_erase_later_correction() {
+    let (mut store, initial, updates) = fixture();
+    store.ingest(&updates, None).unwrap();
+    store.ingest(&initial, None).unwrap();
+    let current = Engine::build(store.view(None, None).unwrap());
+    assert_eq!(
+        current.work("toy:alpha").unwrap().primary().title,
+        "Urban heat and tree canopy revised"
+    );
+    assert!(current.work("toy:other").is_err());
+}

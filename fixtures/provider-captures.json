@@ -1,0 +1,146 @@
+[
+  {
+    "file": "city-analogues.json",
+    "provider": "crossref",
+    "subject": "climate",
+    "source": "https://api.crossref.org/works?filter=doi%3A10.1371%2Fjournal.pone.0217592&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense",
+    "sha256": "bf4fcaac3a22b7e66cd34759d0cb6550df50176017f93ed4b04034a8596b9a8a",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "houston.json",
+    "provider": "crossref",
+    "subject": "climate",
+    "source": "https://api.crossref.org/works?filter=doi%3A10.1371%2Fjournal.pone.0148890&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense",
+    "sha256": "e13237e9b0046eef934b1954b068c31ab7829001e33d1c6fed3eeb31f3547355",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "canopy.json",
+    "provider": "crossref",
+    "subject": "climate",
+    "source": "https://api.crossref.org/works?filter=doi%3A10.1371%2Fjournal.pone.0228499&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense",
+    "sha256": "7bd4baa66f0884ee9b22e9f0bd54f563b1bbf4199623b6aa37845dd821574e66",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "bm25.json",
+    "provider": "crossref",
+    "subject": "computing",
+    "source": "https://api.crossref.org/works?filter=doi%3A10.1561%2F1500000019&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense",
+    "sha256": "4598b58f6fe5adb85e4fca403dcfb4702f77c634091b78f9801c43cc855e8b63",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "pagerank.json",
+    "provider": "crossref",
+    "subject": "computing",
+    "source": "https://api.crossref.org/works?filter=doi%3A10.1016%2Fs0169-7552%2898%2900110-x&rows=1&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Cpublished-online%2Cpublished-print%2Ccreated%2Cdeposited%2Creference%2Cupdate-to%2Crelation%2Clicense",
+    "sha256": "d5866475e9abebb87bba997bebd06d31cea9277288bb31598bc6f5c39b6398e0",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "urban-climate.json",
+    "provider": "crossref",
+    "subject": "climate",
+    "source": "https://api.crossref.org/works?query.bibliographic=urban+heat+island+tree+canopy&rows=18&filter=type%3Ajournal-article&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Clicense",
+    "sha256": "ee093d1f888b12e4e87fe64d2209f1744768c691fcf1280cdb75152b26eaf17f",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "earth.json",
+    "provider": "crossref",
+    "subject": "earth-science",
+    "source": "https://api.crossref.org/works?query.bibliographic=glacial+isostatic+adjustment+sea+level&rows=18&filter=type%3Ajournal-article&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Clicense",
+    "sha256": "8df4dde6ceeea5e5e9fec6ba7bb16a1936c318b4bf24e8b6a2219a8fc4a273b9",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "physics.json",
+    "provider": "crossref",
+    "subject": "physics",
+    "source": "https://api.crossref.org/works?query.bibliographic=quantum+hall+conductance+edge+states&rows=18&filter=type%3Ajournal-article&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Clicense",
+    "sha256": "9ffed99069bde101bd8bf9184ab18b775123496b0df4f15acbaabbaace8212ff",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "math.json",
+    "provider": "crossref",
+    "subject": "mathematics",
+    "source": "https://api.crossref.org/works?query.bibliographic=sparse+regularization+inverse+problems&rows=18&filter=type%3Ajournal-article&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Clicense",
+    "sha256": "3b5cde0d25aa405b57446eb4b85f663572c5658427fbf27cbf4454429e11a2a6",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "chemistry.json",
+    "provider": "crossref",
+    "subject": "chemistry",
+    "source": "https://api.crossref.org/works?query.bibliographic=photocatalytic+water+splitting+hydrogen&rows=18&filter=type%3Ajournal-article&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Clicense",
+    "sha256": "ce0311ca4d53f260f6dc428b727fe6120e0f457eb2630a5d7382bb08faca98f0",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "medicine.json",
+    "provider": "crossref",
+    "subject": "medicine",
+    "source": "https://api.crossref.org/works?query.bibliographic=sleep+duration+cardiovascular+mortality+cohort&rows=18&filter=type%3Ajournal-article&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Clicense",
+    "sha256": "0df67a1f66c3aec7f46f0efd21395dc2577793ebb9c1ea310581cd18244c27a2",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "retrieval.json",
+    "provider": "crossref",
+    "subject": "computing",
+    "source": "https://api.crossref.org/works?query.bibliographic=information+retrieval+ranking+citation+graph&rows=18&filter=type%3Ajournal-article&select=DOI%2Ctitle%2Ctype%2Cauthor%2CISSN%2Ccontainer-title%2Cpublished%2Clicense",
+    "sha256": "775f4001ecf45d092e568788931482b4d0e3f8ce5879a1538ce6495838b2a35e",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "city-analogues-openalex.json",
+    "provider": "openalex",
+    "subject": "climate",
+    "source": "https://api.openalex.org/works/https://doi.org/10.1371/journal.pone.0217592?select=id%2Cdisplay_name%2Cdoi%2Cids%2Cauthorships%2Cprimary_location%2Copen_access%2Cbest_oa_location%2Creferenced_works%2Cpublication_date%2Cpublication_year%2Cprimary_topic%2Ctype%2Cis_retracted",
+    "sha256": "4ea3cddbbeeebb58bda2cf809f62b0a2e5f6edad3a352d62aafa3e63919bead9",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "city-analogues-correction-openalex.json",
+    "provider": "openalex",
+    "subject": "climate",
+    "source": "https://api.openalex.org/works/https://doi.org/10.1371/journal.pone.0224120?select=id%2Cdisplay_name%2Cdoi%2Cids%2Cauthorships%2Cprimary_location%2Copen_access%2Cbest_oa_location%2Creferenced_works%2Cpublication_date%2Cpublication_year%2Cprimary_topic%2Ctype%2Cis_retracted",
+    "sha256": "0c326644af7b14065ae9b74cdee36b1ad38c233ba894bfe52e6176fc767aa9c6",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "attention-v1.xml",
+    "provider": "arxiv",
+    "subject": "computing",
+    "source": "https://export.arxiv.org/api/query?id_list=1706.03762v1",
+    "sha256": "c945ae958309ed97dbe4819a3a790b21e5bda984e4f4af5a6fa462340308d02f",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "attention-v7.xml",
+    "provider": "arxiv",
+    "subject": "computing",
+    "source": "https://export.arxiv.org/api/query?id_list=1706.03762v7",
+    "sha256": "7166766d8d076f80e12d597fd786a9f1ee0975c89a0a83d2255c3da698aca0d1",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "city-analogues-pmc.xml",
+    "provider": "pmc",
+    "subject": "climate",
+    "source": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A6619606",
+    "sha256": "ce5337e9096b7529d8bf96ad4395c54bd5aa3d5621ceb3d0e91ed168541e99e3",
+    "observed": "2026-12-23"
+  },
+  {
+    "file": "city-correction-pmc.xml",
+    "provider": "pmc",
+    "subject": "climate",
+    "source": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A6795430",
+    "sha256": "75aa6623fdc097f01cce1a323f55e52e27994a0d415f3a776549ca27a6f3baa3",
+    "observed": "2026-12-23"
+  }
+]

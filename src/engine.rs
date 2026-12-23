@@ -6,21 +6,22 @@ use crate::segment::{
 };
 use crate::store::{Head, View};
 use chrono::Datelike;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 const MAX_MATCHES: usize = 100;
 const WEIGHTS: [f64; FIELD_COUNT] = [3.5, 1.6, 1.0, 0.9, 0.45];
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Edge {
     pub from: String,
     pub to: String,
-    pub kind: &'static str,
+    pub kind: String,
     pub source_records: Vec<String>,
     pub resolved: bool,
 }
 
+#[derive(Serialize, Deserialize)]
 struct Graph {
     edges: Vec<Edge>,
     out: HashMap<String, Vec<usize>>,
@@ -87,7 +88,7 @@ impl Graph {
             graph.edges.push(Edge {
                 from,
                 to,
-                kind,
+                kind: kind.into(),
                 source_records: records.into_iter().collect(),
                 resolved: target.is_some(),
             });
@@ -166,6 +167,7 @@ struct AtomHits {
     evidence: Vec<(String, Option<usize>)>,
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Engine {
     pub head: Head,
     pub as_of: Option<Date>,
@@ -194,6 +196,22 @@ impl Engine {
             graph,
             reference_year,
         }
+    }
+
+    pub(crate) fn matches_scope(&self, head: &Head, as_of: Option<Date>) -> bool {
+        let count = self.catalog.works.len();
+        self.head == *head
+            && self.as_of == as_of
+            && self.catalog.works.iter().all(|w| !w.members.is_empty())
+            && self.catalog.aliases.values().all(|&row| row < count)
+            && self.graph.incoming_citations.len() == count
+            && self
+                .graph
+                .out
+                .values()
+                .chain(self.graph.incoming.values())
+                .all(|edges| edges.iter().all(|&i| i < self.graph.edges.len()))
+            && self.segment.matches_catalog(count)
     }
 
     fn index_of(&self, id: &str) -> Option<usize> {

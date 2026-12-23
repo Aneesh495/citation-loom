@@ -70,13 +70,16 @@ impl App {
             {
                 cached.clone()
             } else {
-                let view = store.view(scope.generation, scope.as_of)?;
-                if view.head.revocation_epoch != wanted.revocation_epoch {
+                let built = Arc::new(citation_loom::prepared::open(
+                    &mut store,
+                    scope.generation,
+                    scope.as_of,
+                )?);
+                if built.head.revocation_epoch != wanted.revocation_epoch {
                     return Err(Error::Conflict(
                         "source rights changed; rerun the search".into(),
                     ));
                 }
-                let built = Arc::new(Engine::build(view));
                 *cache = Some(built.clone());
                 built
             };

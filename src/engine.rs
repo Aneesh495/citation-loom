@@ -179,6 +179,10 @@ pub struct Engine {
 
 impl Engine {
     pub fn build(view: View) -> Self {
+        Self::refresh(view, None).0
+    }
+
+    pub(crate) fn refresh(view: View, previous: Option<&Self>) -> (Self, usize) {
         let head = view.head.clone();
         let as_of = view.as_of;
         let reference_year = as_of
@@ -186,16 +190,26 @@ impl Engine {
             .map(|d| d.year().clamp(1, 9999) as u16)
             .unwrap_or(1);
         let catalog = Catalog::from_view(view);
-        let segment = Segment::build(&catalog);
+        let (segment, reused) = previous
+            .filter(|old| {
+                old.head.generation < head.generation
+                    && old.head.revocation_epoch == head.revocation_epoch
+                    && old.as_of == as_of
+            })
+            .and_then(|old| old.segment.refresh(&old.catalog, &catalog))
+            .unwrap_or_else(|| (Segment::build(&catalog), 0));
         let graph = Graph::build(&catalog);
-        Self {
-            head,
-            as_of,
-            catalog,
-            segment,
-            graph,
-            reference_year,
-        }
+        (
+            Self {
+                head,
+                as_of,
+                catalog,
+                segment,
+                graph,
+                reference_year,
+            },
+            reused,
+        )
     }
 
     pub(crate) fn matches_scope(&self, head: &Head, as_of: Option<Date>) -> bool {

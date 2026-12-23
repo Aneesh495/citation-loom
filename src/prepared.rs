@@ -4,10 +4,10 @@ use crate::{
     store::{Head, Store},
 };
 use bincode::Options;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::io::{self, BufReader, Read, Write};
 
-const FORMAT: u16 = 1;
+const FORMAT: u16 = 2;
 // Preparing is opt-in, with one cache slot per ledger. Limit both serialized data
 // and the compressed SQLite value, including for databases supplied by an operator.
 const MAX_DECODED: u64 = 512 * 1024 * 1024;
@@ -19,6 +19,15 @@ pub struct PreparedIndex {
     pub as_of: Option<Date>,
     pub bytes: usize,
     pub sha256: String,
+    pub refresh: Refresh,
+}
+
+/// Counts describe posting construction. The catalog, facets and graph still use the new view.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Refresh {
+    pub base_generation: Option<u64>,
+    pub reused_works: usize,
+    pub tokenized_works: usize,
 }
 
 #[derive(Default)]
@@ -42,13 +51,25 @@ fn encoding() -> impl Options {
     bincode::DefaultOptions::new().with_limit(MAX_DECODED)
 }
 
-fn decode(blob: &[u8]) -> Option<Engine> {
+fn decode(blob: &[u8], format: u16) -> Option<(Engine, Refresh)> {
     let mut decoder = zstd::stream::Decoder::new(blob).ok()?;
     // Limit even intentionally malformed cache headers before decoding values.
     decoder.window_log_max(25).ok()?;
     let mut reader = BufReader::with_capacity(128 * 1024, decoder.take(MAX_DECODED + 1));
-    let engine = encoding().deserialize_from(&mut reader).ok()?;
-    (reader.read(&mut [0]).ok()? == 0).then_some(engine)
+    let (engine, refresh) = match format {
+        1 => {
+            let engine: Engine = encoding().deserialize_from(&mut reader).ok()?;
+            let refresh = Refresh {
+                base_generation: None,
+                reused_works: 0,
+                tokenized_works: engine.catalog.works.len(),
+            };
+            (engine, refresh)
+        }
+        FORMAT => encoding().deserialize_from(&mut reader).ok()?,
+        _ => return None,
+    };
+    (reader.read(&mut [0]).ok()? == 0).then_some((engine, refresh))
 }
 
 pub fn prepare(
@@ -56,10 +77,25 @@ pub fn prepare(
     generation: Option<u64>,
     as_of: Option<Date>,
 ) -> Result<PreparedIndex> {
-    let engine = Engine::build(store.view(generation, as_of)?);
+    let requested = scope(store, generation)?;
+    if let Some((_, prepared)) = load(store, &requested, as_of, false)? {
+        return Ok(prepared);
+    }
+    let view = store.view(generation, as_of)?;
+    let previous = load(store, &view.head, as_of, true)?;
+    let (engine, reused) = Engine::refresh(view, previous.as_ref().map(|(old, _)| old));
+    let refresh = Refresh {
+        base_generation: previous
+            .as_ref()
+            .filter(|_| reused > 0)
+            .map(|(old, _)| old.head.generation),
+        reused_works: reused,
+        tokenized_works: engine.catalog.works.len() - reused,
+    };
+    drop(previous);
     let mut encoder = zstd::stream::Encoder::new(BoundedBlob::default(), 1)?;
     encoding()
-        .serialize_into(&mut encoder, &engine)
+        .serialize_into(&mut encoder, &(&engine, &refresh))
         .map_err(|e| Error::Invalid(format!("cannot prepare index: {e}")))?;
     let payload = encoder.finish()?.0;
     let sha256 = sha256(&payload);
@@ -69,6 +105,7 @@ pub fn prepare(
         as_of: engine.as_of,
         bytes: payload.len(),
         sha256,
+        refresh,
     })
 }
 
@@ -76,26 +113,40 @@ fn load(
     store: &Store,
     head: &Head,
     as_of: Option<Date>,
+    preceding: bool,
 ) -> Result<Option<(Engine, PreparedIndex)>> {
-    let Some((digest, payload)) = store.read_prepared(head, as_of, FORMAT, MAX_COMPRESSED)? else {
+    let Some(blob) = store.read_prepared(head, as_of, FORMAT, MAX_COMPRESSED, preceding)? else {
         return Ok(None);
     };
-    if sha256(&payload) != digest {
+    if sha256(&blob.payload) != blob.digest {
         return Ok(None);
     }
-    let Some(engine) = decode(&payload).filter(|engine| engine.matches_scope(head, as_of)) else {
+    let Some((engine, refresh)) = decode(&blob.payload, blob.format) else {
         return Ok(None);
     };
-    if store.head()?.revocation_epoch != head.revocation_epoch {
+    let stored_head = Head {
+        generation: blob.generation,
+        revocation_epoch: head.revocation_epoch,
+    };
+    if !engine.matches_scope(&stored_head, as_of)
+        || refresh.reused_works.checked_add(refresh.tokenized_works)
+            != Some(engine.catalog.works.len())
+        || !match refresh.base_generation {
+            Some(base) => refresh.reused_works > 0 && base < stored_head.generation,
+            None => refresh.reused_works == 0,
+        }
+        || store.head()?.revocation_epoch != head.revocation_epoch
+    {
         return Ok(None);
     }
     Ok(Some((
         engine,
         PreparedIndex {
-            head: head.clone(),
+            head: stored_head,
             as_of,
-            bytes: payload.len(),
-            sha256: digest,
+            bytes: blob.payload.len(),
+            sha256: blob.digest,
+            refresh,
         },
     )))
 }
@@ -114,12 +165,12 @@ pub fn status(
     as_of: Option<Date>,
 ) -> Result<Option<PreparedIndex>> {
     let head = scope(store, generation)?;
-    Ok(load(store, &head, as_of)?.map(|(_, prepared)| prepared))
+    Ok(load(store, &head, as_of, false)?.map(|(_, prepared)| prepared))
 }
 
 pub fn open(store: &mut Store, generation: Option<u64>, as_of: Option<Date>) -> Result<Engine> {
     let head = scope(store, generation)?;
-    if let Some((engine, _)) = load(store, &head, as_of)? {
+    if let Some((engine, _)) = load(store, &head, as_of, false)? {
         Ok(engine)
     } else {
         Ok(Engine::build(store.view(generation, as_of)?))

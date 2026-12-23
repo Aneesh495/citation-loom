@@ -54,6 +54,13 @@ pub struct Store {
     sql: Connection,
 }
 
+pub(crate) struct PreparedBlob {
+    pub generation: u64,
+    pub format: u16,
+    pub digest: String,
+    pub payload: Vec<u8>,
+}
+
 const MIGRATION: &str = "
     CREATE TABLE meta (
         id INTEGER PRIMARY KEY CHECK(id = 1),
@@ -320,16 +327,36 @@ impl Store {
         &self,
         head: &Head,
         as_of: Option<Date>,
-        format: u16,
+        max_format: u16,
         max_bytes: usize,
-    ) -> Result<Option<(String, Vec<u8>)>> {
-        Ok(self.sql.query_row(
-            "SELECT digest,payload FROM prepared_index JOIN meta ON prepared_index.revocation_epoch=meta.revocation_epoch
-             WHERE slot=1 AND format=?1 AND generation=?2 AND prepared_index.revocation_epoch=?3
-                 AND as_of IS ?4 AND length(payload)<=?5",
-            params![format,head.generation,head.revocation_epoch,as_of.map(|d| d.to_string()),max_bytes],
-            |r| Ok((r.get(0)?,r.get(1)?)),
-        ).optional()?)
+        preceding: bool,
+    ) -> Result<Option<PreparedBlob>> {
+        Ok(self
+            .sql
+            .query_row(
+                "SELECT generation,format,digest,payload FROM prepared_index
+             JOIN meta ON prepared_index.revocation_epoch=meta.revocation_epoch
+             WHERE slot=1 AND format BETWEEN 1 AND ?1
+                 AND ((?6=0 AND generation=?2) OR (?6=1 AND generation<?2))
+                 AND prepared_index.revocation_epoch=?3 AND as_of IS ?4 AND length(payload)<=?5",
+                params![
+                    max_format,
+                    head.generation,
+                    head.revocation_epoch,
+                    as_of.map(|d| d.to_string()),
+                    max_bytes,
+                    preceding
+                ],
+                |r| {
+                    Ok(PreparedBlob {
+                        generation: r.get(0)?,
+                        format: r.get(1)?,
+                        digest: r.get(2)?,
+                        payload: r.get(3)?,
+                    })
+                },
+            )
+            .optional()?)
     }
 
     pub(crate) fn save_prepared(

@@ -93,3 +93,95 @@ fn corrupt_prepared_blob_falls_back_and_revocation_purges_it() {
         .unwrap();
     assert_eq!(result.total, 0);
 }
+
+#[test]
+fn incremental_refresh_matches_clean_index_after_insert_edit_and_delete() {
+    use citation_loom::{engine::Engine, model::Operation};
+
+    let directory = tempfile::tempdir().unwrap();
+    let db = directory.path().join("incremental.db");
+    let mut store = seed(&db);
+    let initial = prepare(&mut store, None, None).unwrap();
+    assert_eq!(initial.refresh.reused_works, 0);
+    assert_eq!(initial.refresh.tokenized_works, 5);
+
+    let mut updates: Vec<Event> =
+        serde_json::from_str(include_str!("../fixtures/toy-updates.json")).unwrap();
+    updates.retain(|event| event.key == "toy:alpha" || event.key == "toy:other");
+    let mut insert = updates[0].clone();
+    insert.key = "toy:aardvark".into();
+    let Operation::Upsert(record) = &mut insert.operation else {
+        panic!("missing updated record");
+    };
+    record.title = "Quantum tide predictor".into();
+    record.references = Some(vec!["toy:beta".into()]);
+    updates.push(insert);
+    store.ingest(&updates, None).unwrap();
+
+    let current = prepare(&mut store, None, None).unwrap();
+    assert_eq!(current.refresh.base_generation, Some(1));
+    assert_eq!(current.refresh.reused_works, 3);
+    assert_eq!(current.refresh.tokenized_works, 2);
+    drop(store);
+
+    let mut store = Store::open(&db).unwrap();
+    let reopened = status(&store, None, None).unwrap().unwrap();
+    assert_eq!(reopened.sha256, current.sha256);
+    assert!(status(&store, Some(1), None).unwrap().is_none());
+    let merged = open(&mut store, None, None).unwrap();
+    let clean = Engine::build(store.view(None, None).unwrap());
+    assert_eq!(
+        serde_json::to_value(merged.stats()).unwrap(),
+        serde_json::to_value(clean.stats()).unwrap()
+    );
+    for rank in [Rank::Hybrid, Rank::Bm25, Rank::Metadata] {
+        for query in [
+            "heat",
+            "title:\"quantum tide\"",
+            "title:archival",
+            "archivl",
+            "cites:toy:beta",
+            "year:2022 subject:climate",
+        ] {
+            let search = |engine: &Engine| {
+                serde_json::to_value(engine.search(query, rank, 20, 0).unwrap()).unwrap()
+            };
+            assert_eq!(search(&merged), search(&clean), "{query}, {rank:?}");
+        }
+    }
+}
+
+#[test]
+fn refresh_reuses_lexical_postings_but_updates_facets_and_graph() {
+    use citation_loom::{engine::Engine, model::Operation};
+
+    let directory = tempfile::tempdir().unwrap();
+    let db = directory.path().join("metadata.db");
+    let mut store = seed(&db);
+    prepare(&mut store, None, None).unwrap();
+    let mut event = store
+        .view(None, None)
+        .unwrap()
+        .events
+        .into_iter()
+        .find(|event| event.key == "toy:beta")
+        .unwrap();
+    let Operation::Upsert(record) = &mut event.operation else {
+        panic!("missing record");
+    };
+    record.subject = Some("physics".into());
+    record.references = Some(vec!["toy:alpha".into()]);
+    store.ingest(&[event], None).unwrap();
+
+    let updated = prepare(&mut store, None, None).unwrap();
+    assert_eq!(updated.refresh.reused_works, 5);
+    assert_eq!(updated.refresh.tokenized_works, 0);
+    let increment = open(&mut store, None, None).unwrap();
+    let clean = Engine::build(store.view(None, None).unwrap());
+    let query = "title:night subject:physics cites:toy:alpha";
+    let results = |engine: &Engine| {
+        serde_json::to_value(engine.search(query, Rank::Hybrid, 20, 0).unwrap()).unwrap()
+    };
+    assert_eq!(results(&increment), results(&clean));
+    assert_eq!(results(&increment)["total"], 1);
+}

@@ -472,13 +472,34 @@ fn arxiv(root: &Node) -> Vec<(String, Record)> {
 }
 
 fn pmc_license(node: &Node) -> Option<License> {
-    node.nested(&["permissions", "license"])
-        .and_then(|n| {
-            n.attr("xlink:href")
-                .or_else(|| n.attr("href"))
-                .or_else(|| n.child("license-p")?.child("ext-link")?.attr("xlink:href"))
-        })
-        .and_then(parse_license)
+    let permission = node.child("permissions")?;
+    let mut approved = None;
+    for license in permission.list("license") {
+        let declared = license
+            .attr("xlink:href")
+            .or_else(|| license.attr("href"))
+            .or_else(|| {
+                license
+                    .child("license-p")?
+                    .child("ext-link")?
+                    .attr("xlink:href")
+            });
+        let machine_readable = license.child("license_ref").map(Node::value);
+        let mut evidence = declared
+            .into_iter()
+            .chain(machine_readable.as_deref())
+            .peekable();
+        // An unrecognized or contradictory assertion must not silently fall back.
+        evidence.peek()?;
+        for uri in evidence {
+            let candidate = parse_license(uri)?;
+            if approved.is_some_and(|current| current != candidate) {
+                return None;
+            }
+            approved = Some(candidate);
+        }
+    }
+    approved
 }
 
 fn restricted_text(node: &Node) -> bool {

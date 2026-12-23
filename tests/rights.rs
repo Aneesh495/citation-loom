@@ -88,3 +88,34 @@ fn unapproved_licenses_and_other_providers_cannot_add_body_text() {
     )
     .is_err());
 }
+
+#[test]
+fn efetch_machine_readable_license_requires_consistent_article_permissions() {
+    let source = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=1234";
+    let blank = input("https://creativecommons.org/licenses/by/4.0/");
+    let xml = blank.replace(
+        r#"<license xlink:href="https://creativecommons.org/licenses/by/4.0/"/>"#,
+        r#"<license xmlns:ali="http://www.niso.org/schemas/ali/1.0/"><ali:license_ref>https://creativecommons.org/licenses/by/4.0/</ali:license_ref></license>"#,
+    );
+    let capture = Capture {
+        source,
+        ..capture(false)
+    };
+    let extract = |payload: &str| {
+        let event = parse(payload.as_bytes(), &capture)
+            .unwrap()
+            .events
+            .pop()
+            .unwrap();
+        let Operation::Upsert(record) = event.operation else {
+            panic!("missing record");
+        };
+        record.text
+    };
+    assert_eq!(extract(&xml).unwrap().license, License::CcBy4);
+    let conflict = xml.replace(
+        "</permissions>",
+        r#"<license xlink:href="https://creativecommons.org/licenses/by-nc/4.0/"/></permissions>"#,
+    );
+    assert!(extract(&conflict).is_none());
+}

@@ -12,6 +12,7 @@ pub struct Capture<'a> {
     pub observed: Date,
     pub subject: Option<&'a str>,
     pub published_timeline: bool,
+    pub licensed_body: bool,
 }
 
 #[derive(Serialize)]
@@ -480,23 +481,70 @@ fn pmc_license(node: &Node) -> Option<License> {
         .and_then(parse_license)
 }
 
-fn paragraphs(node: &Node, out: &mut Vec<String>) {
-    if matches!(
+fn restricted_text(node: &Node) -> bool {
+    matches!(
         node.name.as_str(),
-        "fig" | "table-wrap" | "supplementary-material" | "media" | "boxed-text" | "disp-quote"
-    ) {
+        "fig"
+            | "fig-group"
+            | "table-wrap"
+            | "table-wrap-group"
+            | "supplementary-material"
+            | "inline-supplementary-material"
+            | "media"
+            | "boxed-text"
+            | "disp-quote"
+            | "attrib"
+            | "permissions"
+            | "license"
+            | "ref-list"
+            | "ack"
+            | "graphic"
+            | "inline-graphic"
+    )
+}
+
+fn contains_restricted_text(node: &Node) -> bool {
+    restricted_text(node) || node.children.iter().any(contains_restricted_text)
+}
+
+fn paragraphs(node: &Node, out: &mut Vec<String>) {
+    if restricted_text(node)
+        || node
+            .children
+            .iter()
+            .any(|child| matches!(child.name.as_str(), "permissions" | "license" | "attrib"))
+    {
         return;
     }
     if node.name == "p" {
-        let value = node.value();
-        if !value.is_empty() {
-            out.push(value);
+        if !contains_restricted_text(node) {
+            let value = node.value();
+            if !value.is_empty() {
+                out.push(value);
+            }
         }
     } else {
         for child in &node.children {
             paragraphs(child, out);
         }
     }
+}
+
+fn licensed_passages(
+    node: Option<&Node>,
+    kind: TextKind,
+    license: License,
+    source: &str,
+) -> Option<LicensedText> {
+    let mut parts = Vec::new();
+    paragraphs(node?, &mut parts);
+    let text = parts.join("\n\n");
+    (!text.is_empty() && text.len() <= 128 * 1024).then(|| LicensedText {
+        kind,
+        license,
+        text,
+        source: source.into(),
+    })
 }
 
 fn pmc(root: &Node, capture: &Capture<'_>) -> Vec<(String, Record)> {
@@ -624,20 +672,23 @@ fn pmc(root: &Node, capture: &Capture<'_>) -> Vec<(String, Record)> {
                     pdf: None,
                     license: Some(l),
                 });
-                // Capture only paragraphs from an explicitly licensed abstract. Article-wide licenses
-                // can exclude individual third-party quotations and supplementary material.
-                if let Some(abstract_node) = meta.child("abstract") {
-                    let mut parts = Vec::new();
-                    paragraphs(abstract_node, &mut parts);
-                    let text = parts.join("\n\n");
-                    if !text.is_empty() && text.len() <= 128 * 1024 {
-                        r.text = Some(LicensedText {
-                            kind: TextKind::Abstract,
-                            license: l,
-                            text,
-                            source: capture.source.into(),
-                        });
-                    }
+                // Body extraction is opt-in and skips separately credited or licensed
+                // material, figures, supplements, tables and tagged quotations.
+                if capture.licensed_body {
+                    r.text = licensed_passages(
+                        article.child("body"),
+                        TextKind::FullText,
+                        l,
+                        capture.source,
+                    );
+                }
+                if r.text.is_none() {
+                    r.text = licensed_passages(
+                        meta.child("abstract"),
+                        TextKind::Abstract,
+                        l,
+                        capture.source,
+                    );
                 }
             }
             Some((key, r))
@@ -646,6 +697,11 @@ fn pmc(root: &Node, capture: &Capture<'_>) -> Vec<(String, Record)> {
 }
 
 pub fn parse(raw: &[u8], capture: &Capture<'_>) -> Result<Parsed> {
+    if capture.licensed_body && capture.provider != Provider::Pmc {
+        return Err(Error::Invalid(
+            "licensed body extraction requires PMC JATS".into(),
+        ));
+    }
     if raw.is_empty() || raw.len() > MAX_PAGE_BYTES {
         return Err(Error::Invalid("capture is empty or exceeds 16 MiB".into()));
     }

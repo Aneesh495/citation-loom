@@ -6126,6 +6126,173 @@
   },
   {
     "schema": 1,
+    "key": "pmc:PMC4749320",
+    "receipt": {
+      "provider": "pmc",
+      "source": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A4749320",
+      "raw_sha256": "f87ca1226b8fb33c6b7f187391d1f56d1c8fc1ffb1caf065ba5836ea5472355d",
+      "observed_at": "2026-12-23",
+      "effective_at": "2016-02-10",
+      "date_basis": "published_notice"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Potential Impacts of Future Warming and Land Use Changes on Intra-Urban Heat Exposure in Houston, Texas",
+      "kind": "article",
+      "variants": [],
+      "aliases": [
+        "doi:10.1371/journal.pone.0148890"
+      ],
+      "authors": [
+        {
+          "name": "Kathryn Conlon",
+          "id": null
+        },
+        {
+          "name": "Andrew Monaghan",
+          "id": null
+        },
+        {
+          "name": "Mary Hayden",
+          "id": null
+        },
+        {
+          "name": "Olga Wilhelmi",
+          "id": null
+        }
+      ],
+      "venue": "PLoS ONE",
+      "venue_id": "issn:1932-6203",
+      "subject": "climate",
+      "published": "2016-02-10",
+      "published_year": 2016,
+      "retracted": false,
+      "access": {
+        "landing": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4749320/",
+        "pdf": null,
+        "license": "cc_by4"
+      },
+      "text": {
+        "kind": "abstract",
+        "license": "cc_by4",
+        "text": "Extreme heat events in the United States are projected to become more frequent and intense as a result of climate change. We investigated the individual and combined effects of land use and warming on the spatial and temporal distribution of daily minimum temperature (Tmin) and daily maximum heat index (HImax) during summer in Houston, Texas. Present-day (2010) and near-future (2040) parcel-level land use scenarios were embedded within 1-km resolution land surface model (LSM) simulations. For each land use scenario, LSM simulations were conducted for climatic scenarios representative of both the present-day and near-future periods. LSM simulations assuming present-day climate but 2040 land use patterns led to spatially heterogeneous temperature changes characterized by warmer conditions over most areas, with summer average increases of up to 1.5°C (Tmin) and 7.3°C (HImax) in some newly developed suburban areas compared to simulations using 2010 land use patterns. LSM simulations assuming present-day land use but a 1°C temperature increase above the urban canopy (consistent with warming projections for 2040) yielded more spatially homogeneous metropolitan-wide average increases of about 1°C (Tmin) and 2.5°C (HImax), respectively. LSM simulations assuming both land use and warming for 2040 led to summer average increases of up to 2.5°C (Tmin) and 8.3°C (HImax), with the largest increases in areas projected to be converted to residential, industrial and mixed-use types. Our results suggest that urbanization and climate change may significantly increase the average number of summer days that exceed current threshold temperatures for initiating a heat advisory for metropolitan Houston, potentially increasing population exposure to extreme heat.",
+        "source": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A4749320"
+      },
+      "references": [
+        "doi:10.1001/jama.2014.15715",
+        "doi:10.1002/2013jd021227",
+        "doi:10.1002/joc.2158",
+        "doi:10.1002/qj.49710845502",
+        "doi:10.1007/s00382-013-1789-6",
+        "doi:10.1007/s00484-010-0301-9",
+        "doi:10.1007/s10584-013-0936-8",
+        "doi:10.1016/0013-9351(72)90020-5",
+        "doi:10.1016/j.crvi.2007.12.001",
+        "doi:10.1016/j.envres.2014.08.025",
+        "doi:10.1016/j.envres.2014.08.042",
+        "doi:10.1016/j.gloenvcha.2012.12.011",
+        "doi:10.1016/j.hazards.2004.12.002",
+        "doi:10.1016/j.scitotenv.2014.04.130",
+        "doi:10.1016/j.socscimed.2006.07.030",
+        "doi:10.1016/j.sste.2014.01.002",
+        "doi:10.1021/es102820y",
+        "doi:10.1021/es304352e",
+        "doi:10.1023/a:1019207923078",
+        "doi:10.1029/2002jd003118",
+        "doi:10.1029/2006jd007850",
+        "doi:10.1029/2010rg000345",
+        "doi:10.1029/2011jd016048",
+        "doi:10.1056/nejmoa0803894",
+        "doi:10.1093/aje/155.1.80",
+        "doi:10.1093/epirev/mxf007",
+        "doi:10.1093/jurban/jti043",
+        "doi:10.1097/ede.0b013e31815c1da7",
+        "doi:10.1097/ede.0b013e318190ee08",
+        "doi:10.1126/science.1098704",
+        "doi:10.1146/annurev.energy.25.1.441",
+        "doi:10.1146/annurev.publhealth.29.020907.090843",
+        "doi:10.1161/01.cir.0000154546.32135.6e",
+        "doi:10.1164/rccm.200802-217oc",
+        "doi:10.1164/rccm.201211-1969oc",
+        "doi:10.1164/rccm.201410-1852oc",
+        "doi:10.1175/2008jcli2274.1",
+        "doi:10.1175/2009bams2675.1",
+        "doi:10.1175/jam2463.1",
+        "doi:10.1175/jamc-d-13-0194.1",
+        "doi:10.1186/1476-069x-8-40",
+        "doi:10.1186/1476-072x-7-64",
+        "doi:10.1289/ehp.00108367",
+        "doi:10.1289/ehp.0901879",
+        "doi:10.1289/ehp.1103456",
+        "doi:10.2105/ajph.2009.169748",
+        "doi:10.2105/ajph.87.9.1515",
+        "doi:10.2151/jmsj.2012-b04"
+      ],
+      "relations": []
+    }
+  },
+  {
+    "schema": 1,
+    "key": "pmc:PMC4798785",
+    "receipt": {
+      "provider": "pmc",
+      "source": "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?verb=GetRecord&metadataPrefix=pmc&identifier=oai%3Apubmedcentral.nih.gov%3A4798785",
+      "raw_sha256": "896b7fb50b89b9e94f581dd9fac8fc0fe185e7f049eb9b882c58a9ef42510c0c",
+      "observed_at": "2026-12-23",
+      "effective_at": "2016-03-18",
+      "date_basis": "published_notice"
+    },
+    "action": "upsert",
+    "record": {
+      "title": "Correction: Potential Impacts of Future Warming and Land Use Changes on Intra-Urban Heat Exposure in Houston, Texas",
+      "kind": "correction",
+      "variants": [],
+      "aliases": [
+        "doi:10.1371/journal.pone.0151226"
+      ],
+      "authors": [
+        {
+          "name": "Kathryn Conlon",
+          "id": null
+        },
+        {
+          "name": "Andrew Monaghan",
+          "id": null
+        },
+        {
+          "name": "Mary Hayden",
+          "id": null
+        },
+        {
+          "name": "Olga Wilhelmi",
+          "id": null
+        }
+      ],
+      "venue": "PLoS ONE",
+      "venue_id": "issn:1932-6203",
+      "subject": "climate",
+      "published": "2016-03-18",
+      "published_year": 2016,
+      "retracted": false,
+      "access": {
+        "landing": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4798785/",
+        "pdf": null,
+        "license": "cc_by4"
+      },
+      "text": null,
+      "references": [
+        "doi:10.1371/journal.pone.0148890"
+      ],
+      "relations": [
+        {
+          "kind": "corrects",
+          "target": "pmc:PMC4749320"
+        }
+      ]
+    }
+  },
+  {
+    "schema": 1,
     "key": "pmc:PMC6619606",
     "receipt": {
       "provider": "pmc",

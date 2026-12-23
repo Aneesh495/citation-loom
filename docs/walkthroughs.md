@@ -22,3 +22,8 @@ Search for `citation graph retrieval` using all three ranking modes. Inspect the
 ## 4. Make a sourced reading list
 
 Search for `title:"city analogues"` and save the original and its correction. Open **Reading list**, export **BibTeX**, then export **paper set**. The JSON envelope pins the generation, as-of cutoff, rights epoch, normalized records, source receipts, and a digest of the exported object. Licensed text is represented by its receipt and text digest in this export. [Original DOI](https://doi.org/10.1371/journal.pone.0217592), [correction DOI](https://doi.org/10.1371/journal.pone.0224120).
+
+
+## 5. Inspect the Houston heat exposure correction
+
+Search for `title:houston title:"heat exposure"`. The cutoff **2016-03-01** includes the February paper. Current records also show its March correction and separate citation and correction edges. The notice corrects the assignment of figures to captions. The checked PMC version registry lists one registered version of each notice, and the source receipts retain their distinct publication and observation days. [Original](https://pmc.ncbi.nlm.nih.gov/articles/PMC4749320/), [correction notice](https://pmc.ncbi.nlm.nih.gov/articles/PMC4798785/).

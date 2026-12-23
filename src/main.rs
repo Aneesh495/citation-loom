@@ -80,6 +80,9 @@ enum Command {
         /// Reconstruct availability from publication or repository dates
         #[arg(long)]
         published_timeline: bool,
+        /// Index bounded PMC body prose when the article license permits reuse
+        #[arg(long)]
+        licensed_body: bool,
         #[arg(long)]
         dry_run: bool,
         #[arg(long)]
@@ -294,6 +297,7 @@ fn bulk(store: &mut Store, directory: &Path) -> Result<()> {
                     observed: Date::from_ymd_opt(2000, 1, 1).expect("fixed fallback"),
                     subject: Some(&subject),
                     published_timeline: false,
+                    licensed_body: false,
                 },
             )?;
             let cp = Checkpoint {
@@ -383,6 +387,7 @@ async fn main() -> Result<()> {
             observed,
             subject,
             published_timeline,
+            licensed_body,
             dry_run,
             feed,
             expected,
@@ -396,6 +401,7 @@ async fn main() -> Result<()> {
                     observed,
                     subject: subject.as_deref(),
                     published_timeline,
+                    licensed_body,
                 },
             )?;
             if dry_run {

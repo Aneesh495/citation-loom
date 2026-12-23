@@ -83,6 +83,13 @@ def main():
     assert old["id"].endswith("1706.03762v1") and new["id"].endswith("1706.03762v7")
     assert old["updated"]<new["updated"]
     assert "https://openalex.org/W2960633364" in openalex["referenced_works"]
+    houston = proof["houston-original.xml"]["observed"]
+    notice = proof["houston-correction.xml"]["observed"]
+    assert houston["ids"]["doi"] == "10.1371/journal.pone.0148890"
+    assert notice["ids"]["doi"] == "10.1371/journal.pone.0151226"
+    assert "2016-02-10" in houston["full_dates"] and "2016-03-18" in notice["full_dates"]
+    assert ("corrected-article", "PMC4749320") in notice["relations"]
+    assert "http://creativecommons.org/licenses/by/4.0/" in houston["licenses"]
     args.output.write_text(json.dumps({"schema":1,"captures":proof},ensure_ascii=False,indent=2)+"\n")
 
 

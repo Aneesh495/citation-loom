@@ -1,0 +1,14 @@
+digraph Loom {
+  graph [rankdir=LR, bgcolor="#fbfafe", pad=0.18, nodesep=0.28, ranksep=0.32];
+  node [shape=box, style="rounded,filled", color="#9383c0", fillcolor="#f3eefc", fontcolor="#251b3a", fontname="Helvetica", fontsize=11, margin="0.13,0.09"];
+  edge [color="#7461a7", arrowsize=0.65];
+  n0 [label="Provider inputs"];
+  n1 [label="SQLite source ledger"];
+  n2 [label="Immutable view"];
+  n3 [label="Rust search core"];
+  n4 [label="CLI / browser"];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n3 -> n4;
+}

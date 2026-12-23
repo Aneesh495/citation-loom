@@ -228,3 +228,28 @@ fn long_omitted_token_does_not_join_phrase_neighbors() {
     let engine = Engine::build(store.view(None, None).unwrap());
     assert!(hits(&engine, r#"title:"street canopy""#).is_empty());
 }
+
+#[test]
+fn natural_questions_allow_unmatched_words_and_keep_explicit_filters() {
+    let (mut store, initial, _) = fixture();
+    store.ingest(&initial, None).unwrap();
+    let engine = Engine::build(store.view(None, None).unwrap());
+    assert!(hits(&engine, "canopy unlikelyterm").is_empty());
+    let discover = |filters| {
+        engine
+            .natural_search(
+                "Canopy: what about unlikelyterm?",
+                filters,
+                Rank::Hybrid,
+                20,
+                0,
+            )
+            .unwrap()
+            .hits
+            .into_iter()
+            .map(|hit| hit.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(discover("subject:climate"), ["toy:alpha"]);
+    assert!(discover("year:2019").is_empty());
+}

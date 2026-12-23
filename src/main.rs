@@ -109,6 +109,20 @@ enum Command {
         #[command(flatten)]
         view: SnapshotArgs,
     },
+    /// Rank a natural-language question by its matching terms
+    Discover {
+        question: String,
+        #[arg(long, default_value = "")]
+        filters: String,
+        #[arg(long, value_enum, default_value_t = Rank::Hybrid)]
+        rank: Rank,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[command(flatten)]
+        view: SnapshotArgs,
+    },
     Show {
         id: String,
         #[command(flatten)]
@@ -434,6 +448,19 @@ async fn main() -> Result<()> {
             offset,
             view,
         } => emit(build(&mut store, view)?.search(&query, rank, limit, offset)?)?,
+        Command::Discover {
+            question,
+            filters,
+            rank,
+            limit,
+            offset,
+            view,
+        } => {
+            emit(
+                build(&mut store, view)?
+                    .natural_search(&question, &filters, rank, limit, offset)?,
+            )?;
+        }
         Command::Show { id, view } => {
             let engine = build(&mut store, view)?;
             emit(engine.work(&id)?)?;

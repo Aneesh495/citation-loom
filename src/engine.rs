@@ -477,14 +477,37 @@ impl Engine {
         limit: usize,
         offset: usize,
     ) -> Result<SearchResult> {
+        self.execute(Query::parse(input)?, usize::MAX, rank, limit, offset)
+    }
+
+    pub fn natural_search(
+        &self,
+        input: &str,
+        required: &str,
+        rank: Rank,
+        limit: usize,
+        offset: usize,
+    ) -> Result<SearchResult> {
+        let (query, required_count) = Query::natural(input, required)?;
+        self.execute(query, required_count, rank, limit, offset)
+    }
+
+    fn execute(
+        &self,
+        query: Query,
+        required_count: usize,
+        rank: Rank,
+        limit: usize,
+        offset: usize,
+    ) -> Result<SearchResult> {
         if !(1..=MAX_MATCHES).contains(&limit) || offset > 10_000 {
             return Err(Error::Invalid(
                 "limit must be 1..100 and offset at most 10,000".into(),
             ));
         }
-        let query = Query::parse(input)?;
         let size = self.catalog.works.len();
         let mut candidates = BitSet::full(size);
+        let mut natural = (required_count < query.clauses.len()).then(|| BitSet::empty(size));
         let mut scores = vec![0.0; size];
         let mut suggestions = BTreeMap::new();
         let mut expansions = BTreeMap::new();
@@ -495,7 +518,7 @@ impl Engine {
                     .iter()
                     .any(|a| matches!(a, Atom::Text { .. }))
         });
-        for clause in &query.clauses {
+        for (clause_index, clause) in query.clauses.iter().enumerate() {
             let mut passing = BitSet::empty(size);
             let mut best = HashMap::<usize, f64>::new();
             let mut explanations = Vec::new();
@@ -556,7 +579,13 @@ impl Engine {
             if clause.negative {
                 candidates.subtract(&passing);
             } else {
-                candidates.and(&passing);
+                if let Some(alternatives) =
+                    natural.as_mut().filter(|_| clause_index >= required_count)
+                {
+                    alternatives.or(&passing);
+                } else {
+                    candidates.and(&passing);
+                }
                 for (row, score) in best {
                     scores[row] += score;
                 }
@@ -564,6 +593,9 @@ impl Engine {
             }
         }
 
+        if let Some(alternatives) = natural {
+            candidates.and(&alternatives);
+        }
         let mut order: Vec<_> = candidates
             .rows()
             .map(|row| {

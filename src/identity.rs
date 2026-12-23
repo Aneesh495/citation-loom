@@ -153,6 +153,7 @@ fn preferred(member: &Member) -> (u8, u32, Option<Date>) {
     let provider = match member.receipt.provider {
         Provider::Synthetic | Provider::Crossref | Provider::Arxiv => 4,
         Provider::Pmc => 3,
+        Provider::Litsearch => 1,
         Provider::Openalex => 2,
     };
     let version = if member.key.starts_with("arxiv:") {

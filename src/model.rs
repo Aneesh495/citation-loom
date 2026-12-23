@@ -41,6 +41,7 @@ pub enum Provider {
     Openalex,
     Arxiv,
     Pmc,
+    Litsearch,
 }
 
 impl Provider {
@@ -51,6 +52,7 @@ impl Provider {
             Self::Openalex => "openalex",
             Self::Arxiv => "arxiv",
             Self::Pmc => "pmc",
+            Self::Litsearch => "litsearch",
         }
     }
 }
@@ -261,6 +263,7 @@ pub fn canonical_id(value: &str) -> Option<String> {
     match ns {
         "openalex" if numeric("W") => Some(value.to_owned()),
         "pmc" if numeric("PMC") => Some(value.to_owned()),
+        "s2" if numeric("") && id.len() <= 19 => Some(value.to_owned()),
         "toy"
             if !id.is_empty()
                 && id.len() <= 120
@@ -318,6 +321,11 @@ fn source_is_provider(provider: Provider, value: &str) -> bool {
             ) || (u.host_str() == Some("eutils.ncbi.nlm.nih.gov")
                 && u.path() == "/entrez/eutils/efetch.fcgi")
         }
+        Provider::Litsearch => {
+            u.host_str() == Some("huggingface.co")
+                && u.path()
+                    .starts_with("/datasets/princeton-nlp/LitSearch/resolve/")
+        }
         Provider::Synthetic => false,
     })
 }
@@ -335,6 +343,7 @@ impl Event {
             Provider::Openalex => "openalex:",
             Provider::Arxiv => "arxiv:",
             Provider::Pmc => "pmc:",
+            Provider::Litsearch => "s2:",
             Provider::Synthetic => "toy:",
         };
         if self.schema != SCHEMA

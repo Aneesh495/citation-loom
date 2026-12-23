@@ -789,6 +789,11 @@ pub fn parse(raw: &[u8], capture: &Capture<'_>) -> Result<Parsed> {
                 return Err(Error::Invalid("unrecognized provider response".into()));
             }
         }
+        Provider::Litsearch => {
+            return Err(Error::Invalid(
+                "import LitSearch projections as normalized events".into(),
+            ));
+        }
         Provider::Arxiv | Provider::Pmc => {
             let root = xml(raw)?;
             records = if capture.provider == Provider::Arxiv {

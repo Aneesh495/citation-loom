@@ -33,7 +33,9 @@ target/release/citation-loom export doi:10.1371/journal.pone.0217592 --format bi
 
 A space or explicit `AND` intersects terms. Adjacent `OR` alternatives form a group, so `title:canopy OR title:trees year:2020..2025` applies the year range to both alternatives. A leading `-` subtracts the matching set. Double quotes require adjacent words in one field. Available filters include `author`, `venue`, `subject`, `source`, `year`, `kind`, `oa`, and `retracted`. `cites` finds works citing the selected identifier. `citedby` finds the works that identifier cites. `~climate` adds a short curated expansion. Spelling suggestions are opt-in clicks.
 
-The demo is a pinned sample from Crossref, OpenAlex, arXiv, and PubMed Central. The included PMC abstract has a CC BY 4.0 source receipt. As-of search uses explicit repository or publication dates for selected records and observation dates for mutable API metadata. Inspect a receipt to see which date basis applies.
+The demo is a pinned sample from Crossref, OpenAlex, arXiv, and PubMed Central. Both included PMC abstracts have CC BY 4.0 source receipts. As-of search uses explicit repository or publication dates for selected records and observation dates for mutable API metadata. Inspect a receipt to see which date basis applies.
+
+For repeated queries on a large ledger, `citation-loom --db loom.db index prepare` stores a reusable snapshot. Normal CLI and browser searches use a matching prepared index. See the [operator runbook](docs/operations.md) for upgrade, size and rights behavior.
 
 ## Development
 
@@ -43,6 +45,6 @@ make acceptance
 make verify
 ```
 
-The verifier checks input digests, exact result sets, dated citation changes, identity conflicts, rollback and revocation, and independently recalculated ranking scores. It runs five altered evidence bundles with recomputed checksums and requires all five to be rejected.
+The verifier checks input digests, exact result sets, dated citation changes, identity conflicts, rollback and revocation, and independently recalculated ranking scores. It runs seven altered evidence bundles with recomputed checksums and requires all five to be rejected.
 
 [Architecture and decisions](docs/architecture.md) · [Data policy](docs/data-policy.md) · [Operator runbook](docs/operations.md) · [Research walkthroughs](docs/walkthroughs.md) · [Acceptance results and limits](docs/acceptance.md)

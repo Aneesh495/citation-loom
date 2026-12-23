@@ -19,7 +19,7 @@ type Paper = {
   title: string; venue: string | null; published: string | null; published_year: number | null;
   authors: { name: string }[]; kind: string; text: { text: string; source: string; license: string; kind: string } | null;
 };
-type Edge = { from: string; to: string; kind: string; source_records: string[]; resolved: boolean };
+type Edge = { from: string; to: string; kind: string; source_records: string[]; resolved: boolean; target_url: string | null };
 type Detail = {
   work: { id: string; members: { key: string; record: Paper; receipt: Receipt }[] };
   revisions: {key: string; generation: number; title: string | null; receipt: Receipt}[];
@@ -370,7 +370,7 @@ function renderDetail(detail: Detail, hit?: Hit): void {
       const other = e.from === detail.work.id ? e.to : e.from;
       const line = make("li","",`${edgeLabel(e,detail.work.id)} `);
       if (e.resolved) line.append(button(other,"text-button",() => { void inspect(other,false); }));
-      else line.append(make("span","detail-meta",other));
+      else line.append(link(other,e.target_url) ?? make("span","detail-meta",other));
       line.title = e.source_records.join(", ");
       list.append(line);
     }

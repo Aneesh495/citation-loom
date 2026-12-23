@@ -9,4 +9,6 @@ digraph Loom {
   n0 -> n1;
   n1 -> n2;
   n2 -> n3;
+  n4 [label="Optional compressed snapshot"];
+  n3 -> n4;
 }

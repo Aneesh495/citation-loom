@@ -6,12 +6,12 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use citation_loom::engine::{bibtex, Engine};
+use citation_loom::engine::{bibtex, Edge, Engine};
 use citation_loom::identity::Work;
 use citation_loom::model::{identity_url, sha256, Date, Error, Result};
 use citation_loom::query::Rank;
 use citation_loom::store::{Head, Store};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -170,6 +170,13 @@ struct Details {
     epoch: Option<u64>,
 }
 
+#[derive(Serialize)]
+struct LinkedEdge {
+    #[serde(flatten)]
+    edge: Edge,
+    target_url: Option<String>,
+}
+
 async fn details(
     State(app): State<Arc<App>>,
     Query(args): Query<Details>,
@@ -184,8 +191,12 @@ async fn details(
             let work = engine.work(&args.id)?;
             let keys = work.members.iter().map(|m| m.key.as_str()).collect::<Vec<_>>();
             let revisions = store.history(&engine.head,engine.as_of,&keys)?;
+            let edges: Vec<_> = engine.trail(&args.id,1)?.into_iter().map(|edge| {
+                let target_url = if edge.resolved { None } else { identity_url(&edge.to) };
+                LinkedEdge { edge, target_url }
+            }).collect();
             Ok(
-                json!({"work":work,"edges":engine.trail(&args.id,1)?,"access":work.access(),
+                json!({"work":work,"edges":edges,"access":work.access(),
                   "canonical_url":identity_url(&work.id),"bibtex":bibtex([work]),"revisions":revisions}),
             )
         })

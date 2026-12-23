@@ -7,17 +7,22 @@ import json
 import math
 import pathlib
 import re
+import sqlite3
 import subprocess
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
 SOURCE = re.compile(r"[0-9a-f]{40}")
-SCHEMA = 1
+SCHEMA = 2
 ORIGINAL = "doi:10.1371/journal.pone.0217592"
 CORRECTION = "doi:10.1371/journal.pone.0224120"
 ARXIV = "arxiv:1706.03762"
 CUTOFF = "2019-10-01"
+HOUSTON = "doi:10.1371/journal.pone.0148890"
+HOUSTON_NOTICE = "doi:10.1371/journal.pone.0151226"
+HOUSTON_CUTOFF = "2016-03-01"
+HOUSTON_QUERY = 'title:houston title:"heat exposure"'
 RANKS = ("hybrid", "bm25", "metadata")
 QUERIES = {
     "old-phrase": ('title:"urban heat" author:"Mira Silva" year:2020', "2021-06-01", {"toy:alpha"}),
@@ -30,7 +35,7 @@ QUERIES = {
     "unknown-now": ("title:unknown", None, {"toy:unknown"}),
     "text-rights": ("text:cooled", None, {"toy:alpha"}),
 }
-PROVIDER_INPUTS = ("provider-demo.json", "provider-captures.json", "provider-capture-failures.json")
+PROVIDER_INPUTS = ("provider-demo.json", "provider-captures.json", "provider-capture-failures.json", "pmc-version-registry.json")
 INPUTS = ("toy-initial.json", "toy-updates.json", "judgments.json", "benchmark.txt", *PROVIDER_INPUTS)
 
 
@@ -142,6 +147,12 @@ def run(binary, source):
             "new_trail":cli(binary,provider,"trail",ORIGINAL),
             "old_query":search(binary,provider,'title:"city analogues"',CUTOFF),
             "new_query":search(binary,provider,'title:"city analogues"'),
+            "houston_before": search(binary,provider,HOUSTON_QUERY,HOUSTON_CUTOFF),
+            "houston_after": search(binary,provider,HOUSTON_QUERY),
+            "houston_old_trail": cli(binary,provider,"trail",HOUSTON,"--as-of",HOUSTON_CUTOFF),
+            "houston_new_trail": cli(binary,provider,"trail",HOUSTON),
+            "houston_original": cli(binary,provider,"show",HOUSTON),
+            "houston_notice": cli(binary,provider,"show",HOUSTON_NOTICE),
             "arxiv_old":cli(binary,provider,"show",ARXIV,"--as-of","2018-01-01"),
             "arxiv_new":cli(binary,provider,"show",ARXIV),
             "distinct_dois":cli(binary,provider,"review",ORIGINAL,CORRECTION,"merge",
@@ -155,13 +166,29 @@ def run(binary, source):
             "uncollapsed": search(binary,provider,'title:"city analogues" source:pmc'),
         }
         bench = cli(binary,provider,"bench",FIXTURES/"benchmark.txt","--repeats",15)
+        prepared = {
+            "written": cli(binary,provider,"index","prepare"),
+            "reopened": cli(binary,provider,"index","status"),
+            "query": search(binary,provider,HOUSTON_QUERY),
+            "other_date": cli(binary,provider,"index","status","--as-of",HOUSTON_CUTOFF),
+        }
+        # Corrupt the derived index and recompute its ordinary digest. Search must use the ledger.
+        junk = b"an intentionally invalid zstd frame"
+        with sqlite3.connect(provider) as conn:
+            conn.execute("UPDATE prepared_index SET payload=?,digest=?", (junk,digest(junk)))
+        prepared["corrupt_status"] = cli(binary,provider,"index","status")
+        prepared["fallback_query"] = search(binary,provider,HOUSTON_QUERY)
+        cli(binary,provider,"index","prepare")
+        prepared["revoked"] = cli(binary,provider,"revoke","pmc:PMC4749320","--reason","archive rights fixture")
+        prepared["revoked_status"] = cli(binary,provider,"index","status","--generation",1)
+        prepared["revoked_text_query"] = search(binary,provider,'title:houston text:"heat index"')
     return {
         "schema":SCHEMA,"source":source,"inputs":inputs(),"load":load,"replay":replay,
         "golden":golden,"temporal":temporal,"split":split,"split_current":split_current,
         "split_old":split_old,"rollback":rollback,"rolled":rolled,"refused_write":refused_write,
         "resume":resume,"revoked":revoked,"incompatible":incompatible,"late":late,
         "provider":official,"ranking":ranking,"metrics":{r:rating_metrics(judgments,ranking[r]) for r in RANKS},
-        "sensitivity":sensitivity,"benchmark":bench,
+        "sensitivity":sensitivity,"benchmark":bench,"prepared":prepared,
     }
 
 
@@ -237,8 +264,8 @@ def verify(payload, source):
     provider_members = {e["key"]:e for e in providers}
     files = {r["sha256"]:r for r in read("provider-captures.json")}
     require(official["stats"]["records"]==len(provider_members), "provider record count mismatch")
-    require(official["stats"]["with_abstract"]==1, "provider text counter mismatch")
-    for label in ("old_original","new_original","new_correction","arxiv_old","arxiv_new"):
+    require(official["stats"]["with_abstract"]==2, "provider text counter mismatch")
+    for label in ("old_original","new_original","new_correction","arxiv_old","arxiv_new","houston_original","houston_notice"):
         for key,member in key_members(official[label]).items():
             record = provider_members[key]
             r = member["receipt"]
@@ -257,6 +284,27 @@ def verify(payload, source):
     verify_search(official["new_query"],{ORIGINAL,CORRECTION})
     require(set(key_members(official["arxiv_old"]))=={ARXIV+"v1"} and
             set(key_members(official["arxiv_new"]))=={ARXIV+"v1",ARXIV+"v7"}, "arXiv version boundary failed")
+    verify_search(official["houston_before"],{HOUSTON})
+    verify_search(official["houston_after"],{HOUSTON,HOUSTON_NOTICE})
+    dated_edge = (HOUSTON_NOTICE,HOUSTON,"corrects")
+    require(dated_edge not in graph(official["houston_old_trail"]) and
+            dated_edge in graph(official["houston_new_trail"]), "Houston correction did not change the dated graph")
+    require((HOUSTON_NOTICE,HOUSTON,"cites") in graph(official["houston_new_trail"]), "Houston correction citation missing")
+    require({"pmc:PMC4749320",HOUSTON}==set(key_members(official["houston_original"])) and
+            {"pmc:PMC4798785"}==set(key_members(official["houston_notice"])), "Houston source identities changed")
+    registry = {r["pmcid"]:r["versions"] for r in read("pmc-version-registry.json")["records"]}
+    require(all(len(versions)==1 and versions[0]["pmcid"]==pmcid+".1" and versions[0]["current"]
+                for pmcid,versions in registry.items()) and len(registry)==4, "registered PMC version counts changed")
+    prepared = payload["prepared"]
+    record = prepared["written"]
+    require(record==prepared["reopened"] and record["bytes"]>0
+            and re.fullmatch("[a-f0-9]{64}",record["sha256"]), "prepared snapshot did not survive restart")
+    require(prepared["query"]==official["houston_after"] and prepared["fallback_query"]==official["houston_after"],
+            "prepared or recovered index changed search outcome")
+    require(prepared["other_date"] is None and prepared["corrupt_status"] is None
+            and prepared["revoked_status"] is None, "prepared index crossed scope, corruption or rights boundary")
+    require(prepared["revoked"]["revocation_epoch"]==1, "revocation did not advance rights")
+    verify_search(prepared["revoked_text_query"],set())
     judgments = read("judgments.json")
     for rank in RANKS:
         for result in payload["ranking"][rank]:
@@ -305,8 +353,12 @@ def controls(payload, source):
         data["revoked"]["export"]["paper_set"]["head"]["revocation_epoch"]=0
     def inflate_recall(data):
         data["metrics"]["hybrid"]["recall_at_10"]=2
+    def old_houston_correction(data):
+        data["provider"]["houston_old_trail"].append(next(e for e in data["provider"]["houston_new_trail"] if e["kind"]=="corrects"))
+    def revoked_prepared_index(data):
+        data["prepared"]["revoked_status"]=data["prepared"]["reopened"]
     checks = {}
-    for mutation in (late_citation,collapse,early_source,stale_rights,inflate_recall):
+    for mutation in (late_citation,collapse,early_source,stale_rights,inflate_recall,old_houston_correction,revoked_prepared_index):
         changed = copy.deepcopy(payload)
         mutation(changed)
         with tempfile.TemporaryDirectory(prefix="citation-loom-control-") as temp:

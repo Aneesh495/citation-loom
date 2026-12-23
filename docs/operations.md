@@ -10,7 +10,7 @@ npx playwright install chromium
 make browser
 ```
 
-`make acceptance` writes a source-bound capture and ordinary checksum under `.local/evidence`. `make verify` checks the capture with an independent Python oracle and five semantic negative controls. The hosted workflow also runs the browser tests on Linux. `make release` assembles a platform tarball, replays the unpacked executable in a temporary directory and checks both tarball digests. Publication is staged through GitHub Releases.
+`make acceptance` writes a source-bound capture and ordinary checksum under `.local/evidence`. `make verify` checks the capture with an independent Python oracle and seven semantic negative controls. The hosted workflow also runs the browser tests on Linux. `make release` assembles a platform tarball, replays the unpacked executable in a temporary directory and checks both tarball digests. Publication is staged through GitHub Releases.
 
 ## Feed replay
 
@@ -54,3 +54,21 @@ citation-loom --db .local/toy.db review toy:alpha toy:repost split \
 A hard rights removal requires the canonical provider key. Review affected aliases and independent sources before choosing keys. A revoked key is permanently denied in that ledger. Export and backup handling follow the [data policy](data-policy.md).
 
 Use `citation-loom history WORK_ID --as-of YYYY-MM-DD` to inspect time-scoped receipt summaries for each visible member. The preview returns up to 16 events per member. Details use the same bounds and suppress history when the pinned rights epoch changes.
+
+
+## Prepare an index for repeated CLI and browser startup
+
+```sh
+citation-loom --db loom.db index prepare
+citation-loom --db loom.db index status
+citation-loom --db loom.db search 'title:"city analogues"'
+citation-loom --db loom.db index clear
+```
+
+Preparation stores one compressed index inside the ledger. Pass the same `--as-of` and optional `--generation` to prepare and search a historical view. A missing or invalid prepared index falls back to normal search. After ingest, the latest generation needs a new preparation. Older prepared generations remain explicit query targets until the slot is replaced or revoked. Limits are 512 MiB encoded before compression and 128 MiB compressed. SQLite may retain free pages for reuse after clearing the slot.
+
+The first use of Preview 2 upgrades a schema 1 ledger to database schema 2. The normalized event schema stays at 1. Keep a copy of a schema 1 ledger before upgrade if you need to open it with Preview 1.
+
+## Index licensed PMC prose
+
+Use the official PMC OAI-PMH endpoint to obtain JATS. The normal importer indexes eligible abstracts. To index a bounded plain-text body instead, add `--licensed-body` to `provider pmc FILE --source PAGE_URL --observed YYYY-MM-DD`. When no eligible body fits the size limit, the importer falls back to an eligible abstract. [PMC OAI-PMH policy](https://pmc.ncbi.nlm.nih.gov/tools/oai/).

@@ -11,4 +11,7 @@ digraph Loom {
   n2 -> n3;
   n4 [label="Optional compressed snapshot"];
   n3 -> n4;
+  n5 [label="Reuse unchanged field positions"];
+  n4 -> n5 [label="next generation"];
+  n5 -> n3;
 }

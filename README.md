@@ -35,7 +35,9 @@ A space or explicit `AND` intersects terms. Adjacent `OR` alternatives form a gr
 
 The demo is a pinned sample from Crossref, OpenAlex, arXiv, and PubMed Central. Both included PMC abstracts have CC BY 4.0 source receipts. As-of search uses explicit repository or publication dates for selected records and observation dates for mutable API metadata. Inspect a receipt to see which date basis applies.
 
-For repeated queries on a large ledger, `citation-loom --db loom.db index prepare` stores a reusable snapshot. Normal CLI and browser searches use a matching prepared index. See the [operator runbook](docs/operations.md) for upgrade, size and rights behavior.
+Use **Natural language** in the sidebar for questions that need partial term matches. The CLI equivalent is `citation-loom discover "How does tree canopy affect urban heat?"`. Add required filters with `--filters 'year:2019..2024'`.
+
+For repeated queries on a large ledger, `citation-loom --db loom.db index prepare` stores a reusable snapshot. Refreshing it reuses postings for unchanged searchable fields. Normal CLI and browser searches use a matching prepared index. See the [operator runbook](docs/operations.md) for upgrade, size and rights behavior.
 
 ## Development
 
@@ -45,6 +47,6 @@ make acceptance
 make verify
 ```
 
-The verifier checks input digests, exact result sets, dated citation changes, identity conflicts, rollback and revocation, and independently recalculated ranking scores. It runs seven altered evidence bundles with recomputed checksums and requires all five to be rejected.
+The verifier checks input digests, exact result sets, dated citation changes, identity conflicts, rollback and revocation, and independently recalculated ranking scores. It rejects eight altered evidence bundles after the checksums have been recomputed.
 
 [Architecture and decisions](docs/architecture.md) · [Data policy](docs/data-policy.md) · [Operator runbook](docs/operations.md) · [Research walkthroughs](docs/walkthroughs.md) · [Acceptance results and limits](docs/acceptance.md)

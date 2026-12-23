@@ -120,3 +120,16 @@ test("trace the Houston correction across its dated boundary",async ({page}) => 
   await expect(panel.getByText("Corrects", {exact:false})).toBeVisible();
   await expect(panel.getByRole("button",{name:"doi:10.1371/journal.pone.0148890",exact:true}).first()).toBeVisible();
 });
+
+test("natural-language discovery keeps required filters",async ({page}) => {
+  await page.goto(base);
+  await page.getByRole("searchbox").fill("analogues unlikelyterm");
+  await page.getByRole("button",{name:"Search",exact:true}).last().click();
+  await expect(page.getByRole("status").first()).toContainText("0 papers");
+  await page.getByLabel("Search mode").selectOption("natural");
+  await expect(page.locator("#results").getByRole("button",{name:/Understanding climate change from a global analysis of city analogues/}).first()).toBeVisible();
+  await page.getByLabel("Discipline").selectOption("climate");
+  await expect(page.locator("#results article").first()).toBeVisible();
+  await page.getByLabel("Discipline").selectOption("chemistry");
+  await expect(page.getByRole("status").first()).toContainText("0 papers");
+});

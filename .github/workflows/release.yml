@@ -1,0 +1,59 @@
+name: Build release assets
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Exact reachable source commit on main
+        required: true
+        type: string
+      version:
+        description: Release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 25
+    env:
+      LOOM_TAG: ${{ inputs.version }}
+      LOOM_SOURCE: ${{ inputs.source }}
+      LOOM_BROWSER_REPORT: .local/evidence/browser.json
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source }}
+          fetch-depth: 0
+      - name: Check source
+        run: |
+          test "$(git rev-parse HEAD)" = "$LOOM_SOURCE"
+          git merge-base --is-ancestor "$LOOM_SOURCE" origin/main
+          git diff --exit-code
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.21.0'
+          cache: npm
+      - run: make bootstrap test
+      - run: make acceptance verify
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Linux'
+        run: make browser
+      - name: Record hardware and tools
+        run: |
+          uname -srm > .local/evidence/platform.txt
+          rustc --version --verbose >> .local/evidence/platform.txt
+          node --version >> .local/evidence/platform.txt
+          python3 --version >> .local/evidence/platform.txt
+      - run: make release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ runner.os }}-${{ github.sha }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14

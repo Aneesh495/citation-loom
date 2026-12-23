@@ -1,0 +1,39 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.21.0'
+          cache: npm
+      - run: make bootstrap
+      - run: make test
+      - run: make acceptance verify
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Linux'
+        run: make browser
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: checks-${{ runner.os }}-${{ github.sha }}
+          path: |
+            .local/evidence/
+            .local/browser/report.json
+            .local/browser/test-results/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

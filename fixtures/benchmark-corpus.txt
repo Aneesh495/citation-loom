@@ -1,0 +1,16 @@
+quantum hall
+title:"phase transition"
+title:"black hole" subject:physics
+graph neural network subject:computing
+title:"quantum computing"
+author:"Albert Einstein"
+water splitting subject:chemistry
+title:"hydrogen bonding"
+antibiotic resistance subject:medicine
+cardiovascular mortality
+subject:earth-science year:2010..2025
+glacial isostatic
+sparse regularization subject:mathematics
+title:convergence subject:mathematics
+venue:"Physical Review Letters" year:1980..1985
+nonexistenttoken

@@ -142,7 +142,18 @@ fn atom(value: &str, quoted: bool) -> Result<Option<Atom>> {
     }
     let expand = !quoted && field.is_none() && text.starts_with('~');
     let text = if expand { &text[1..] } else { text };
-    let terms: Vec<_> = tokens(text).into_iter().map(|token| token.term).collect();
+    let spans = tokens(text);
+    if spans
+        .iter()
+        .enumerate()
+        .any(|(i, token)| i as u32 != token.position)
+        || text
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word.len() > 96)
+    {
+        return Err(Error::Invalid("search term exceeds 96 bytes".into()));
+    }
+    let terms: Vec<_> = spans.into_iter().map(|token| token.term).collect();
     if terms.is_empty() {
         if field.is_some() || quoted || expand {
             return Err(Error::Invalid("empty search term".into()));
@@ -223,6 +234,12 @@ impl Query {
                 .iter()
                 .any(|p| value.starts_with(p))
             {
+                if value
+                    .split(|c: char| !c.is_alphanumeric())
+                    .any(|word| word.len() > 96)
+                {
+                    return Err(Error::Invalid("search term exceeds 96 bytes".into()));
+                }
                 let terms: Vec<_> = tokens(value).into_iter().map(|t| t.term).collect();
                 if terms.is_empty() || terms.len() > 12 {
                     return Err(Error::Invalid("phrase needs 1 to 12 terms".into()));

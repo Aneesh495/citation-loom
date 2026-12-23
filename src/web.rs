@@ -35,7 +35,7 @@ impl App {
     async fn apply<T: Send + 'static>(
         self: Arc<Self>,
         scope: Scope,
-        operation: impl FnOnce(&Engine) -> Result<T> + Send + 'static,
+        operation: impl FnOnce(&Engine, &mut Store) -> Result<T> + Send + 'static,
     ) -> std::result::Result<T, ApiError> {
         let _slot = self.requests.try_acquire().map_err(|_| {
             ApiError(
@@ -81,7 +81,7 @@ impl App {
                 built
             };
             drop(cache);
-            let value = operation(&engine)?;
+            let value = operation(&engine, &mut store)?;
             if store.head()?.revocation_epoch != engine.head.revocation_epoch {
                 return Err(Error::Conflict(
                     "source rights changed; rerun the search".into(),
@@ -147,7 +147,7 @@ async fn search(
         epoch: args.epoch,
     };
     let result = app
-        .apply(scope, move |engine| {
+        .apply(scope, move |engine, _| {
             engine.search(
                 args.q.as_deref().unwrap_or_default(),
                 args.rank.unwrap_or_default(),
@@ -177,11 +177,13 @@ async fn details(
         epoch: args.epoch,
     };
     let result = app
-        .apply(scope, move |engine| {
+        .apply(scope, move |engine, store| {
             let work = engine.work(&args.id)?;
+            let keys = work.members.iter().map(|m| m.key.as_str()).collect::<Vec<_>>();
+            let revisions = store.history(&engine.head,engine.as_of,&keys)?;
             Ok(
                 json!({"work":work,"edges":engine.trail(&args.id,1)?,"access":work.access(),
-                  "canonical_url":identity_url(&work.id),"bibtex":bibtex([work])}),
+                  "canonical_url":identity_url(&work.id),"bibtex":bibtex([work]),"revisions":revisions}),
             )
         })
         .await?;
@@ -192,7 +194,9 @@ async fn stats(
     State(app): State<Arc<App>>,
     Query(scope): Query<Scope>,
 ) -> std::result::Result<impl IntoResponse, ApiError> {
-    Ok(Json(app.apply(scope, |engine| Ok(engine.stats())).await?))
+    Ok(Json(
+        app.apply(scope, |engine, _| Ok(engine.stats())).await?,
+    ))
 }
 
 #[derive(Deserialize)]
@@ -233,7 +237,7 @@ async fn export(
         generation: args.generation,
         epoch: args.epoch,
     };
-    app.apply(scope, move |engine| {
+    app.apply(scope, move |engine, _| {
         let works = args
             .ids
             .iter()

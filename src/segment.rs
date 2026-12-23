@@ -13,11 +13,13 @@ pub struct Token {
     pub term: String,
     pub start: usize,
     pub end: usize,
+    pub position: u32,
 }
 
 pub fn tokens(text: &str) -> Vec<Token> {
     let mut result = Vec::new();
     let mut start = None;
+    let mut position = 0;
     let mut finish = |i, start: &mut Option<usize>| {
         if let Some(begin) = start.take() {
             let term = normalized(&text[begin..i]);
@@ -26,8 +28,10 @@ pub fn tokens(text: &str) -> Vec<Token> {
                     term,
                     start: begin,
                     end: i,
+                    position,
                 });
             }
+            position += 1;
         }
     };
     for (i, ch) in text.char_indices() {
@@ -233,13 +237,15 @@ impl Segment {
             for (field, values) in fields(work).into_iter().enumerate() {
                 let mut position = 0;
                 for value in values {
+                    let mut next = position;
                     for token in tokens(value) {
-                        document.entry(token.term).or_default()[field].push(position);
-                        position += 1;
+                        let offset = position + token.position;
+                        document.entry(token.term).or_default()[field].push(offset);
+                        next = offset + 1;
                         count[field] += 1;
                     }
                     // A position gap prevents phrase matches across different authors or variants.
-                    position += 1;
+                    position = next + 1;
                 }
                 totals[field] += u64::from(count[field]);
             }

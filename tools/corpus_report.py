@@ -5,6 +5,8 @@ import collections
 import hashlib
 import json
 import math
+import os
+import stat
 import pathlib
 import platform
 import re
@@ -26,19 +28,39 @@ def percentile(values, fraction):
     return values[max(0,math.ceil(len(values)*fraction)-1)]
 
 
+def bounded_capture(path):
+    if path.is_symlink():
+        raise RuntimeError(f"symlinked capture {path}")
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise RuntimeError(f"capture must be a regular file {path}")
+        if info.st_size > MAX_PAGE_BYTES:
+            raise RuntimeError(f"oversized capture {path}")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            raw = stream.read(MAX_PAGE_BYTES + 1)
+        if len(raw) > MAX_PAGE_BYTES:
+            raise RuntimeError(f"oversized capture {path}")
+        return raw
+    finally:
+        os.close(fd)
+
+
 def inventory(directory):
     files={}
     unique=set()
     by_subject={}
     for field in sorted(directory.iterdir()):
+        if field.is_symlink():
+            raise RuntimeError(f"symlinked capture field {field}")
         if not field.is_dir():
             continue
         keys=set()
         rows=0
         for path in sorted(field.glob("*.json")):
-            raw=path.read_bytes()
-            if len(raw)>MAX_PAGE_BYTES:
-                raise RuntimeError(f"oversized capture {path}")
+            raw=bounded_capture(path)
             data=json.loads(raw)
             if data["source"]!="https://api.crossref.org/works":
                 raise RuntimeError(f"unexpected capture source {path}")

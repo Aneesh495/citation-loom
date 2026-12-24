@@ -18,6 +18,7 @@ demo: build
 	$(BIN) --db loom.db serve
 
 test:
+	python3 -m unittest discover -s tools -p test_corpus_report.py
 	npm run build
 	cargo fmt --check
 	cargo clippy --locked --all-targets -- -D warnings

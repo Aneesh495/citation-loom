@@ -185,3 +185,91 @@ fn refresh_reuses_lexical_postings_but_updates_facets_and_graph() {
     assert_eq!(results(&increment), results(&clean));
     assert_eq!(results(&increment)["total"], 1);
 }
+
+#[test]
+fn independent_update_permutations_commute_at_complete_view_not_in_history() {
+    use citation_loom::engine::Engine;
+
+    let directory = tempfile::tempdir().unwrap();
+    let updates: Vec<Event> =
+        serde_json::from_str(include_str!("../fixtures/toy-updates.json")).unwrap();
+    // A revision, a correction, and a deletion touch distinct source keys.
+    let independent = [&updates[0], &updates[1], &updates[3]];
+    let orders = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ];
+    let queries = [
+        "heat",
+        "title:revised",
+        "title:archival",
+        "cites:toy:beta",
+        "subject:climate",
+    ];
+    let mut baseline = None;
+    for (i, order) in orders.iter().enumerate() {
+        let path = directory.path().join(format!("permutation-{i}.db"));
+        let mut store = seed(&path);
+        prepare(&mut store, None, None).unwrap();
+        for &index in order {
+            let (_, inserted) = store
+                .ingest(std::slice::from_ref(independent[index]), None)
+                .unwrap();
+            assert_eq!(inserted, 1);
+            prepare(&mut store, None, None).unwrap();
+        }
+        let prepared = open(&mut store, None, None).unwrap();
+        let clean = Engine::build(store.view(None, None).unwrap());
+        let mut outcomes = Vec::new();
+        for rank in [Rank::Hybrid, Rank::Bm25, Rank::Metadata] {
+            for query in queries {
+                let response = |engine: &Engine| {
+                    serde_json::to_value(engine.search(query, rank, 20, 0).unwrap()).unwrap()
+                };
+                let actual = response(&prepared);
+                assert_eq!(actual, response(&clean), "{order:?}: {query} {rank:?}");
+                outcomes.push(actual);
+            }
+        }
+        assert_eq!(
+            prepared
+                .search("title:revised", Rank::Hybrid, 20, 0)
+                .unwrap()
+                .total,
+            1
+        );
+        assert_eq!(
+            prepared
+                .search("title:archival", Rank::Hybrid, 20, 0)
+                .unwrap()
+                .total,
+            0
+        );
+        if let Some(wanted) = &baseline {
+            assert_eq!(&outcomes, wanted, "final state differs for {order:?}");
+        } else {
+            baseline = Some(outcomes);
+        }
+
+        // The first committed generation is intentionally order-sensitive.
+        let first = Engine::build(store.view(Some(2), None).unwrap());
+        assert_eq!(
+            first
+                .search("title:revised", Rank::Hybrid, 20, 0)
+                .unwrap()
+                .total,
+            if order[0] == 0 { 1 } else { 0 }
+        );
+        assert_eq!(
+            first
+                .search("title:archival", Rank::Hybrid, 20, 0)
+                .unwrap()
+                .total,
+            if order[0] != 2 { 1 } else { 0 }
+        );
+    }
+}

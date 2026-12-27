@@ -255,24 +255,41 @@ impl TemporalCertificate {
         }
         let suffixes = suffix_table(labels, &ordered, target, hops);
         let support = event_support(labels, &ordered, source, target, hops)?;
-        Ok(Self { labels, events: ordered, source, target, hops, prefixes, suffixes, support })
+        Ok(Self {
+            labels,
+            events: ordered,
+            source,
+            target,
+            hops,
+            prefixes,
+            suffixes,
+            support,
+        })
     }
 
     /// Independently check the declared instance, canonical event ordering,
     /// both time-directed tables and every event-support claim. Never call
     /// the producer, count routine, suffix builder, or support generator.
     pub fn verify(&self) -> Result<Vec<u128>, StudyError> {
-        let canonical = validate(self.labels, &self.events, self.source,
-                                 self.target, self.hops, MAX_WORK)?;
+        let canonical = validate(
+            self.labels,
+            &self.events,
+            self.source,
+            self.target,
+            self.hops,
+            MAX_WORK,
+        )?;
         let n = self.labels as usize;
         let width = self.hops + 1;
         if canonical != self.events || self.support.len() != self.events.len() {
             return Err(StudyError::Domain);
         }
         for table in [&self.prefixes, &self.suffixes] {
-            if table.len() != 65 || table.iter().any(|stage| {
-                stage.len() != n || stage.iter().any(|row| row.len() != width)
-            }) {
+            if table.len() != 65
+                || table
+                    .iter()
+                    .any(|stage| stage.len() != n || stage.iter().any(|row| row.len() != width))
+            {
                 return Err(StudyError::Domain);
             }
         }
@@ -290,7 +307,11 @@ impl TemporalCertificate {
                 for k in 0..width {
                     let mut expected = self.prefixes[tick][v][k];
                     if k > 0 {
-                        for e in self.events.iter().filter(|e| e.tick as usize == tick && e.to as usize == v) {
+                        for e in self
+                            .events
+                            .iter()
+                            .filter(|e| e.tick as usize == tick && e.to as usize == v)
+                        {
                             expected += self.prefixes[tick][e.from as usize][k - 1];
                         }
                     }
@@ -305,7 +326,11 @@ impl TemporalCertificate {
                 for k in 0..width {
                     let mut expected = self.suffixes[tick + 1][v][k];
                     if k > 0 {
-                        for e in self.events.iter().filter(|e| e.tick as usize == tick && e.from as usize == v) {
+                        for e in self
+                            .events
+                            .iter()
+                            .filter(|e| e.tick as usize == tick && e.from as usize == v)
+                        {
                             expected += self.suffixes[tick + 1][e.to as usize][k - 1];
                         }
                     }
@@ -666,29 +691,60 @@ mod tests {
     #[test]
     fn detached_prefix_suffix_proof_agrees_with_literal_paths() {
         let universe = [
-            Event { tick: 0, from: 0, to: 1 },
-            Event { tick: 0, from: 1, to: 0 },
-            Event { tick: 1, from: 1, to: 0 },
-            Event { tick: 2, from: 0, to: 1 },
-            Event { tick: 2, from: 1, to: 0 },
+            Event {
+                tick: 0,
+                from: 0,
+                to: 1,
+            },
+            Event {
+                tick: 0,
+                from: 1,
+                to: 0,
+            },
+            Event {
+                tick: 1,
+                from: 1,
+                to: 0,
+            },
+            Event {
+                tick: 2,
+                from: 0,
+                to: 1,
+            },
+            Event {
+                tick: 2,
+                from: 1,
+                to: 0,
+            },
         ];
         for mask in 0..32 {
-            let events: Vec<_> = universe.iter().enumerate()
-                .filter(|(i, _)| mask & (1 << i) != 0).map(|(_, e)| *e).collect();
+            let events: Vec<_> = universe
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| mask & (1 << i) != 0)
+                .map(|(_, e)| *e)
+                .collect();
             for source in 0..2 {
                 for target in 0..2 {
-                    let proof = TemporalCertificate::produce(2, &events, source, target, 3).unwrap();
+                    let proof =
+                        TemporalCertificate::produce(2, &events, source, target, 3).unwrap();
                     assert_eq!(proof.verify().unwrap(), literal(&events, source, target, 3));
                     // Direct enumeration of event subsets checks every time
                     // slice of both tables, not only terminal coefficients.
                     for tick in 0..=64 {
-                        let before: Vec<_> = events.iter().copied().filter(|e| e.tick < tick).collect();
-                        let after: Vec<_> = events.iter().copied().filter(|e| e.tick >= tick).collect();
+                        let before: Vec<_> =
+                            events.iter().copied().filter(|e| e.tick < tick).collect();
+                        let after: Vec<_> =
+                            events.iter().copied().filter(|e| e.tick >= tick).collect();
                         for label in 0..2 {
-                            assert_eq!(proof.prefixes[tick as usize][label as usize],
-                                literal(&before, source, label, 3));
-                            assert_eq!(proof.suffixes[tick as usize][label as usize],
-                                literal(&after, label, target, 3));
+                            assert_eq!(
+                                proof.prefixes[tick as usize][label as usize],
+                                literal(&before, source, label, 3)
+                            );
+                            assert_eq!(
+                                proof.suffixes[tick as usize][label as usize],
+                                literal(&after, label, target, 3)
+                            );
                         }
                     }
                 }
@@ -698,9 +754,20 @@ mod tests {
 
     #[test]
     fn detached_temporal_witness_rejects_inconsistent_claims() {
-        let events = [Event { tick: 0, from: 0, to: 1 }, Event { tick: 1, from: 1, to: 0 }];
+        let events = [
+            Event {
+                tick: 0,
+                from: 0,
+                to: 1,
+            },
+            Event {
+                tick: 1,
+                from: 1,
+                to: 0,
+            },
+        ];
         let proof = TemporalCertificate::produce(2, &events, 0, 0, 2).unwrap();
-        assert_eq!(proof.verify().unwrap(), vec![1,0,1]);
+        assert_eq!(proof.verify().unwrap(), vec![1, 0, 1]);
         let mut bad = proof.clone();
         bad.events.reverse();
         assert!(bad.verify().is_err());
@@ -726,5 +793,4 @@ mod tests {
         bad.support.pop();
         assert!(bad.verify().is_err());
     }
-
 }

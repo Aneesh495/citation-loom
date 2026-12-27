@@ -16,8 +16,13 @@ pub enum StudyError {
 /// A complete coefficient vector or a precise work bound, never partial mass.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CountResult {
-    Exact { coefficients: Vec<u128>, transitions: usize },
-    Unknown { required: usize },
+    Exact {
+        coefficients: Vec<u128>,
+        transitions: usize,
+    },
+    Unknown {
+        required: usize,
+    },
 }
 
 pub const MAX_EVENTS: usize = 96;
@@ -38,7 +43,9 @@ fn validate(
         || events.len() > MAX_EVENTS
         || hops > MAX_HOPS
         || budget > MAX_WORK
-        || events.iter().any(|e| e.tick > 63 || e.from >= labels || e.to >= labels || e.from == e.to)
+        || events
+            .iter()
+            .any(|e| e.tick > 63 || e.from >= labels || e.to >= labels || e.from == e.to)
     {
         return Err(StudyError::Domain);
     }
@@ -123,14 +130,46 @@ mod tests {
     #[test]
     fn every_small_temporal_graph_matches_literal_event_subsets() {
         let universe = [
-            Event { tick: 0, from: 0, to: 1 },
-            Event { tick: 0, from: 1, to: 2 },
-            Event { tick: 0, from: 2, to: 0 },
-            Event { tick: 1, from: 0, to: 2 },
-            Event { tick: 1, from: 1, to: 0 },
-            Event { tick: 2, from: 0, to: 1 },
-            Event { tick: 2, from: 1, to: 2 },
-            Event { tick: 2, from: 2, to: 0 },
+            Event {
+                tick: 0,
+                from: 0,
+                to: 1,
+            },
+            Event {
+                tick: 0,
+                from: 1,
+                to: 2,
+            },
+            Event {
+                tick: 0,
+                from: 2,
+                to: 0,
+            },
+            Event {
+                tick: 1,
+                from: 0,
+                to: 2,
+            },
+            Event {
+                tick: 1,
+                from: 1,
+                to: 0,
+            },
+            Event {
+                tick: 2,
+                from: 0,
+                to: 1,
+            },
+            Event {
+                tick: 2,
+                from: 1,
+                to: 2,
+            },
+            Event {
+                tick: 2,
+                from: 2,
+                to: 0,
+            },
         ];
         for mask in 0..256 {
             let mut events: Vec<Event> = universe
@@ -144,7 +183,10 @@ mod tests {
                     let expected = literal(&events, source, target, 4);
                     assert_eq!(
                         chronological_counts(3, &events, source, target, 4, MAX_WORK).unwrap(),
-                        CountResult::Exact { coefficients: expected, transitions: events.len() * 4 }
+                        CountResult::Exact {
+                            coefficients: expected,
+                            transitions: events.len() * 4
+                        }
                     );
                     events.reverse();
                 }
@@ -158,22 +200,34 @@ mod tests {
         for tick in 0..16 {
             for from in 0..3 {
                 for to in 0..3 {
-                    if from != to { events.push(Event { tick, from, to }); }
+                    if from != to {
+                        events.push(Event { tick, from, to });
+                    }
                 }
             }
         }
-        let expected: Vec<u128> = (0..=16).map(|k| {
-            let mut choose = 1_u128;
-            for i in 1..=k { choose = choose * (17-i) / i; }
-            let walks = if k % 2 == 0 { (2_u128.pow(k as u32) + 2) / 3 }
-                else { (2_u128.pow(k as u32) - 2) / 3 };
-            choose * walks
-        }).collect();
+        let expected: Vec<u128> = (0..=16)
+            .map(|k| {
+                let mut choose = 1_u128;
+                for i in 1..=k {
+                    choose = choose * (17 - i) / i;
+                }
+                let walks = if k % 2 == 0 {
+                    (2_u128.pow(k as u32) + 2) / 3
+                } else {
+                    (2_u128.pow(k as u32) - 2) / 3
+                };
+                choose * walks
+            })
+            .collect();
         assert_eq!(expected.iter().sum::<u128>(), 3_u128.pow(15));
         assert_eq!(expected[16], 21846);
         assert_eq!(
             chronological_counts(3, &events, 0, 0, 16, 1536).unwrap(),
-            CountResult::Exact { coefficients: expected, transitions: 1536 }
+            CountResult::Exact {
+                coefficients: expected,
+                transitions: 1536
+            }
         );
         assert_eq!(
             chronological_counts(3, &events, 0, 0, 16, 1535).unwrap(),
@@ -183,15 +237,29 @@ mod tests {
 
     #[test]
     fn same_tick_cannot_chain_and_invalid_domain_is_explicit() {
-        let a = Event { tick: 0, from: 0, to: 1 };
-        let b = Event { tick: 0, from: 1, to: 2 };
+        let a = Event {
+            tick: 0,
+            from: 0,
+            to: 1,
+        };
+        let b = Event {
+            tick: 0,
+            from: 1,
+            to: 2,
+        };
         assert_eq!(
             chronological_counts(3, &[a, b], 0, 2, 2, 4).unwrap(),
-            CountResult::Exact { coefficients: vec![0, 0, 0], transitions: 4 }
+            CountResult::Exact {
+                coefficients: vec![0, 0, 0],
+                transitions: 4
+            }
         );
         assert_eq!(
             chronological_counts(3, &[a], 0, 0, 0, 0).unwrap(),
-            CountResult::Exact { coefficients: vec![1], transitions: 0 }
+            CountResult::Exact {
+                coefficients: vec![1],
+                transitions: 0
+            }
         );
         assert!(chronological_counts(3, &[a, a], 0, 2, 2, 4).is_err());
         assert!(chronological_counts(3, &[Event { tick: 64, ..a }], 0, 2, 2, 4).is_err());

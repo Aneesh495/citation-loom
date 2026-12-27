@@ -95,6 +95,126 @@ pub fn chronological_counts(
     })
 }
 
+// A suffix table at tick t contains every way to complete the remaining
+// hop count from each label using only events at ticks >= t. Waiting is
+// represented by copying the t+1 table once; an event reads t+1 only.
+fn suffix_table(labels: u8, ordered: &[Event], target: u8, hops: usize)
+    -> Vec<Vec<Vec<u128>>>
+{
+    let mut table = vec![vec![vec![0_u128; hops + 1]; labels as usize]; 65];
+    table[64][target as usize][0] = 1;
+    for tick in (0..64).rev() {
+        let (earlier, later) = table.split_at_mut(tick + 1);
+        let next = &later[0];
+        earlier[tick] = next.clone();
+        for e in ordered.iter().filter(|e| e.tick as usize == tick) {
+            for k in 1..=hops {
+                earlier[tick][e.from as usize][k] += next[e.to as usize][k - 1];
+            }
+        }
+    }
+    table
+}
+
+/// Rank a complete fixed-hop chronological path in lexicographic event
+/// order. A sequence not present in the exact family returns None.
+pub fn rank_path(
+    labels: u8,
+    events: &[Event],
+    source: u8,
+    target: u8,
+    path: &[Event],
+) -> Result<Option<u128>, StudyError> {
+    let ordered = validate(labels, events, source, target, path.len(), MAX_WORK)?;
+    let table = suffix_table(labels, &ordered, target, path.len());
+    let mut rank = 0;
+    let mut label = source;
+    let mut earliest = 0_u8;
+    for (position, actual) in path.iter().enumerate() {
+        if actual.from != label || actual.tick < earliest || ordered.binary_search(actual).is_err() {
+            return Ok(None);
+        }
+        let remaining = path.len() - position - 1;
+        for event in ordered.iter().take_while(|e| *e < actual) {
+            if event.tick >= earliest && event.from == label {
+                rank += table[event.tick as usize + 1][event.to as usize][remaining];
+            }
+        }
+        label = actual.to;
+        earliest = actual.tick + 1;
+    }
+    Ok((label == target).then_some(rank))
+}
+
+/// Inverse rank for fixed-hop sequences, without enumerating the family.
+pub fn unrank_path(
+    labels: u8,
+    events: &[Event],
+    source: u8,
+    target: u8,
+    hops: usize,
+    mut rank: u128,
+) -> Result<Option<Vec<Event>>, StudyError> {
+    let ordered = validate(labels, events, source, target, hops, MAX_WORK)?;
+    let table = suffix_table(labels, &ordered, target, hops);
+    if rank >= table[0][source as usize][hops] {
+        return Ok(None);
+    }
+    let mut result = Vec::with_capacity(hops);
+    let mut label = source;
+    let mut earliest = 0_u8;
+    for remaining in (0..hops).rev() {
+        let mut chosen = None;
+        for event in ordered.iter().filter(|e| e.tick >= earliest && e.from == label) {
+            let mass = table[event.tick as usize + 1][event.to as usize][remaining];
+            if rank < mass {
+                chosen = Some(*event);
+                break;
+            }
+            rank -= mass;
+        }
+        let e = chosen.ok_or(StudyError::Domain)?;
+        result.push(e);
+        label = e.to;
+        earliest = e.tick + 1;
+    }
+    Ok(Some(result))
+}
+
+/// Per-event mass in the exact fixed-hop family, in canonical event order.
+/// A path using an event has unique prefix/suffix split, and the two sets
+/// of temporal events are disjoint. No path is double-counted for one event.
+pub fn event_support(
+    labels: u8,
+    events: &[Event],
+    source: u8,
+    target: u8,
+    hops: usize,
+) -> Result<Vec<(Event, u128)>, StudyError> {
+    let ordered = validate(labels, events, source, target, hops, MAX_WORK)?;
+    let suffix = suffix_table(labels, &ordered, target, hops);
+    let mut current = vec![vec![0_u128; hops + 1]; labels as usize];
+    current[source as usize][0] = 1;
+    let mut support = Vec::with_capacity(ordered.len());
+    let mut index = 0;
+    while index < ordered.len() {
+        let before = current.clone();
+        let tick = ordered[index].tick;
+        while index < ordered.len() && ordered[index].tick == tick {
+            let e = ordered[index];
+            let mut mass = 0;
+            for k in 0..hops {
+                mass += before[e.from as usize][k] *
+                    suffix[tick as usize + 1][e.to as usize][hops - 1 - k];
+                current[e.to as usize][k + 1] += before[e.from as usize][k];
+            }
+            support.push((e, mass));
+            index += 1;
+        }
+    }
+    Ok(support)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,4 +387,74 @@ mod tests {
         assert!(chronological_counts(3, &[], 3, 2, 2, 4).is_err());
         assert!(chronological_counts(3, &[], 0, 2, 17, 4).is_err());
     }
+    #[test]
+    fn every_small_conditioned_ordinal_and_event_mass_matches_literal_subsets() {
+        let universe = [
+            Event { tick: 0, from: 0, to: 1 },
+            Event { tick: 0, from: 1, to: 2 },
+            Event { tick: 1, from: 0, to: 2 },
+            Event { tick: 1, from: 1, to: 0 },
+            Event { tick: 2, from: 0, to: 1 },
+            Event { tick: 2, from: 2, to: 0 },
+        ];
+        for mask in 0..64 {
+            let events: Vec<Event> = universe.iter().enumerate()
+                .filter(|(i, _)| mask & (1 << i) != 0).map(|(_, e)| *e).collect();
+            for source in 0..3 {
+                for target in 0..3 {
+                    for hops in 0..=3 {
+                        let mut paths = Vec::new();
+                        for subset in 0..(1 << events.len()) {
+                            let path: Vec<Event> = events.iter().enumerate()
+                                .filter(|(i, _)| subset & (1 << i) != 0).map(|(_, e)| *e).collect();
+                            if path.len() == hops
+                                && path.first().map_or(source == target, |e| e.from == source)
+                                && path.last().map_or(source == target, |e| e.to == target)
+                                && path.windows(2).all(|w| w[0].tick < w[1].tick && w[0].to == w[1].from)
+                            {
+                                paths.push(path);
+                            }
+                        }
+                        paths.sort();
+                        for (rank, path) in paths.iter().enumerate() {
+                            assert_eq!(rank_path(3, &events, source, target, path).unwrap(), Some(rank as u128));
+                            assert_eq!(unrank_path(3, &events, source, target, hops, rank as u128).unwrap(), Some(path.clone()));
+                        }
+                        assert_eq!(unrank_path(3, &events, source, target, hops, paths.len() as u128).unwrap(), None);
+                        let expected: Vec<_> = events.iter().map(|e| (*e, paths.iter().filter(|p| p.contains(e)).count() as u128)).collect();
+                        assert_eq!(event_support(3, &events, source, target, hops).unwrap(), expected);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn hard_ordinal_and_support_conservation() {
+        let mut events = Vec::new();
+        for tick in 0..16 {
+            for from in 0..3 {
+                for to in 0..3 {
+                    if from != to { events.push(Event { tick, from, to }); }
+                }
+            }
+        }
+        let mass = 21846_u128;
+        for rank in [0, 1, mass / 2, mass - 2, mass - 1] {
+            let path = unrank_path(3, &events, 0, 0, 16, rank).unwrap().unwrap();
+            assert_eq!(rank_path(3, &events, 0, 0, &path).unwrap(), Some(rank));
+        }
+        assert_eq!(unrank_path(3, &events, 0, 0, 16, mass).unwrap(), None);
+        let support = event_support(3, &events, 0, 0, 16).unwrap();
+        assert_eq!(support.iter().map(|(_, mass)| mass).sum::<u128>(), mass * 16);
+        for tick in 0..16 {
+            assert_eq!(support.iter().filter(|(e,_)| e.tick == tick).map(|(_,m)| *m).sum::<u128>(), mass);
+        }
+        assert_eq!(support.iter().find(|(e,_)| e.tick == 0 && e.from == 0 && e.to == 1).unwrap().1, 10923);
+        assert_eq!(support.iter().find(|(e,_)| e.tick == 0 && e.from == 1 && e.to == 0).unwrap().1, 0);
+        let a = Event { tick: 0, from: 0, to: 1 };
+        let b = Event { tick: 0, from: 1, to: 2 };
+        assert_eq!(rank_path(3, &[a,b], 0, 2, &[a,b]).unwrap(), None);
+    }
+
 }

@@ -47,3 +47,19 @@ universe across nine source/target choices and four conditioned lengths.
 It verifies every accepted ordinal, the first nonexistent ordinal, and
 each event's incidence count. The hard 96-event family checks first,
 middle and final ranks and the exact support conservation law.
+
+## Detached bidirectional witness
+
+The witness records the canonical declared integer events, every prefix
+and suffix table at all 65 tick boundaries, and each event's fixed-length
+support. The verifier separately checks every recurrence by gathering
+incoming or outgoing edges for each cell, not replaying the producer's
+write loops. Only completely checked layers become recurrence premises,
+with the unit empty-path boundary establishing the exact integer bound.
+The verifier also requires forward/backward terminal agreement and
+fixed-hop support conservation. Altered event order, missing rows, false
+mass at either boundary/intermediate stage, and altered support are
+independently rejected by the permanent synthetic test.
+
+Every individual prefix and suffix coefficient is compared to independent
+literal event-subset enumeration on the bounded control family.

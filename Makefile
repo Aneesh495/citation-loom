@@ -23,6 +23,7 @@ test:
 	cargo fmt --check
 	cargo clippy --locked --all-targets -- -D warnings
 	cargo test --locked
+	python3 study/temporal-path/acceptance.py
 
 browser: build
 	LOOM_BIN="$(abspath $(BIN))" npm run test:browser

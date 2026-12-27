@@ -63,3 +63,46 @@ independently rejected by the permanent synthetic test.
 
 Every individual prefix and suffix coefficient is compared to independent
 literal event-subset enumeration on the bounded control family.
+
+
+## Standalone exact offline interface
+
+The native Rust entry point imports only the isolated mathematical module.
+It neither reads a citation database nor invokes retrieval or a network.
+
+```sh
+rustc --edition=2021 study/temporal-path/main.rs -o temporal-study
+./temporal-study count 2 0 0 2 4 0:0:1,1:1:0
+./temporal-study unrank 2 0 0 2 0 0:0:1,1:1:0
+./temporal-study certify 2 0 0 2 0:0:1,1:1:0 > witness.txt
+./temporal-study verify < witness.txt
+```
+
+The event list is a comma-separated sequence of `tick:from:to` triples,
+or `-` for an empty list. Counts report either exact transition work and
+the polynomial, or the required work with no partial mass. Rank and unrank
+return `none` outside the fixed-hop family. Support reports each canonical
+event and its exact incidence mass.
+
+The detached single-instance text witness records the canonical event list,
+both 65-stage coefficient tables and every event support row. Verification
+checks finite byte and dimension limits, exact canonical encoding and all
+native recurrences before returning a polynomial.
+
+```sh
+python3 study/temporal-path/package.py temporal-path-study.zip
+python3 study/temporal-path/acceptance.py
+```
+
+The source ZIP uses an explicit file list, fixed timestamps and permissions,
+and deterministic order. Two builds under the same compressor must match.
+Acceptance verifies the archive contents, compiles and executes the native
+study in source and extracted directories, and compares 128 literal
+populations, 39 ordinal inverses and all event-support rows per environment.
+Malformed and modified receipts, duplicates, and insufficient budgets are
+negative controls. This is an isolated source acceptance gate, not a claim
+about real citation records or a published release.
+
+The hard CLI acceptance also checks the 96-event family against a closed
+three-symbol adjacency formula, all 96 event support values, and five
+large-family ordinal inverses in both source and relocated environments.

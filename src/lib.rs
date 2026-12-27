@@ -6,3 +6,4 @@ pub mod prepared;
 pub mod query;
 pub mod segment;
 pub mod store;
+pub mod temporal_path_study;

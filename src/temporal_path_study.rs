@@ -213,7 +213,7 @@ mod tests {
                     choose = choose * (17 - i) / i;
                 }
                 let walks = if k % 2 == 0 {
-                    (2_u128.pow(k as u32) + 2) / 3
+                    2_u128.pow(k as u32).div_ceil(3)
                 } else {
                     (2_u128.pow(k as u32) - 2) / 3
                 };

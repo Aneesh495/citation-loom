@@ -26,3 +26,24 @@ with literal enumeration of event subsets. A complete directed
 three-label graph at each of 16 ticks yields an independent closed-form
 coefficient: choose(16,k) times (2^k+2(-1)^k)/3 when source equals target.
 Total mass is 3^15 and the maximum work is 1,536 cells.
+
+## Ordinals and exact event support
+
+For the fixed-hop family, construct a suffix count table indexed by earliest
+permitted tick, current label, and remaining hops. Waiting copies the next
+tick exactly once; taking an event reads the next tick's destination cell.
+Lexicographic rank sums suffix masses of earlier eligible next events.
+Unranking subtracts entire branch masses and never enumerates the family.
+An invalid path or first rank outside the exact count returns no value.
+
+For each event, multiply the prefix mass reaching its source before the
+tick by the corresponding suffix mass from its destination after the tick,
+summing over all hop splits. The sum of all event support counts equals
+hop count times total path mass. Every temporal split uses disjoint event
+sets, so the exact u128 bound remains valid.
+
+The literal small-case suite enumerates all 64 subgraphs of a six-event
+universe across nine source/target choices and four conditioned lengths.
+It verifies every accepted ordinal, the first nonexistent ordinal, and
+each event's incidence count. The hard 96-event family checks first,
+middle and final ranks and the exact support conservation law.

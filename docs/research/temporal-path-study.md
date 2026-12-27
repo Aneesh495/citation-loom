@@ -1,0 +1,28 @@
+# Finite chronological-path study
+
+A standalone Rust mathematical model of artificial integer labels and
+directed integer-timed events. It contains no articles, citation graph
+records, retrieval queries, or actual publication histories. It does not
+change the existing retrieval or citation-trail engine.
+
+A chronological path is an ordered event subset in which each event starts
+at the current label and its tick is strictly greater than the preceding
+event's tick. Labels may recur at later times. A path can wait at any label,
+and the empty event sequence is counted exactly once when source equals
+target. We count event sequences, not just vertex sequences.
+
+The bounded model has 2–16 labels, unique event triples, ticks 0–63, at most
+96 events and at most 16 hops. Every count is bounded by 2^96, hence exact
+u128. Sort events canonically by (tick,from,to). The coefficient for label
+v and hop count k is a dynamic table: at every tick read a frozen prior
+table and accumulate each edge to its target at k+1. Waiting requires no
+extra multiplicity. A same-tick chain is intentionally impossible.
+
+Work is the number of event-hop cells (events times maximum hops), even
+when an input coefficient is zero. A too-small work budget returns the
+exact required work and no partial coefficient vector. Tests compare
+every one of 256 small event families across all nine source/target pairs
+with literal enumeration of event subsets. A complete directed
+three-label graph at each of 16 ticks yields an independent closed-form
+coefficient: choose(16,k) times (2^k+2(-1)^k)/3 when source equals target.
+Total mass is 3^15 and the maximum work is 1,536 cells.

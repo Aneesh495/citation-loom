@@ -281,5 +281,8 @@ fn quoted_literals_preserve_colons_and_do_not_become_field_filters() {
         hits(&engine, r#"year:"2020" title:urban"#),
         hits(&engine, "year:2020 title:urban")
     );
-    assert_eq!(hits(&engine, "year:2020 title:urban"), ["toy:alpha", "toy:other"]);
+    assert_eq!(
+        hits(&engine, "year:2020 title:urban"),
+        ["toy:alpha", "toy:other"]
+    );
 }

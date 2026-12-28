@@ -277,5 +277,9 @@ fn quoted_literals_preserve_colons_and_do_not_become_field_filters() {
     let engine = Engine::build(store.view(None, None).unwrap());
     assert_eq!(hits(&engine, r#"title:"urban heat""#), ["toy:alpha"]);
     assert!(hits(&engine, r#""title:urban heat""#).is_empty());
-    assert_eq!(hits(&engine, r#"year:"2020" title:urban"#), ["toy:alpha"]);
+    assert_eq!(
+        hits(&engine, r#"year:"2020" title:urban"#),
+        hits(&engine, "year:2020 title:urban")
+    );
+    assert_eq!(hits(&engine, "year:2020 title:urban"), ["toy:alpha", "toy:other"]);
 }

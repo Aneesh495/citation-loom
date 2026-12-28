@@ -253,3 +253,30 @@ fn natural_questions_allow_unmatched_words_and_keep_explicit_filters() {
     assert_eq!(discover("subject:climate"), ["toy:alpha"]);
     assert!(discover("year:2019").is_empty());
 }
+
+
+#[test]
+fn quoted_literals_preserve_colons_and_do_not_become_field_filters() {
+    use citation_loom::query::{Atom, Query};
+    let literal = Query::parse(r#""title:urban heat""#).unwrap();
+    assert_eq!(
+        literal.clauses[0].alternatives,
+        [Atom::Text {
+            terms: vec!["title".into(), "urban".into(), "heat".into()],
+            field: None,
+            expand: false,
+            phrase: true,
+        }]
+    );
+    assert!(!literal.clauses[0].negative);
+    let literal_minus = Query::parse(r#""-canopy""#).unwrap();
+    assert!(!literal_minus.clauses[0].negative);
+    assert!(Query::parse(r#"-"canopy""#).unwrap().clauses[0].negative);
+    assert!(Query::parse(r#"unknown:"canopy""#).is_err());
+    let (mut store, initial, _) = fixture();
+    store.ingest(&initial, None).unwrap();
+    let engine = Engine::build(store.view(None, None).unwrap());
+    assert_eq!(hits(&engine, r#"title:"urban heat""#), ["toy:alpha"]);
+    assert!(hits(&engine, r#""title:urban heat""#).is_empty());
+    assert_eq!(hits(&engine, r#"year:"2020" title:urban"#), ["toy:alpha"]);
+}

@@ -1,6 +1,6 @@
 use crate::identity::normalized;
 use crate::model::{canonical_id, Error, Result};
-use crate::segment::{tokens, TEXT, TITLE};
+use crate::segment::{query_tokens, TEXT, TITLE};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
@@ -143,7 +143,8 @@ fn atom(value: &str, quoted: bool) -> Result<Option<Atom>> {
     }
     let expand = !quoted && field.is_none() && text.starts_with('~');
     let text = if expand { &text[1..] } else { text };
-    let spans = tokens(text);
+    let spans =
+        query_tokens(text).ok_or_else(|| Error::Invalid("search term exceeds 96 bytes".into()))?;
     if spans
         .iter()
         .enumerate()
@@ -205,7 +206,8 @@ impl Query {
         }
         let mut query = Self::parse(required)?;
         let required_count = query.clauses.len();
-        let words: std::collections::BTreeSet<_> = tokens(input)
+        let words: std::collections::BTreeSet<_> = query_tokens(input)
+            .ok_or_else(|| Error::Invalid("search term exceeds 96 bytes".into()))?
             .into_iter()
             .map(|token| token.term)
             .filter(|term| {
@@ -305,7 +307,11 @@ impl Query {
                 {
                     return Err(Error::Invalid("search term exceeds 96 bytes".into()));
                 }
-                let terms: Vec<_> = tokens(value).into_iter().map(|t| t.term).collect();
+                let terms: Vec<_> = query_tokens(value)
+                    .ok_or_else(|| Error::Invalid("search term exceeds 96 bytes".into()))?
+                    .into_iter()
+                    .map(|t| t.term)
+                    .collect();
                 if terms.is_empty() || terms.len() > 12 {
                     return Err(Error::Invalid("phrase needs 1 to 12 terms".into()));
                 }

@@ -18,12 +18,25 @@ pub struct Token {
 }
 
 pub fn tokens(text: &str) -> Vec<Token> {
+    tokenize(text).0
+}
+
+/// Queries must not silently omit an oversized source or normalized token.
+/// Indexing retains its existing position-preserving skip behavior.
+pub(crate) fn query_tokens(text: &str) -> Option<Vec<Token>> {
+    let (tokens, oversized) = tokenize(text);
+    (!oversized).then_some(tokens)
+}
+
+fn tokenize(text: &str) -> (Vec<Token>, bool) {
     let mut result = Vec::new();
+    let mut oversized = false;
     let mut start = None;
     let mut position = 0;
     let mut finish = |i, start: &mut Option<usize>| {
         if let Some(begin) = start.take() {
             let term = normalized(&text[begin..i]);
+            oversized |= i - begin > 96 || term.len() > 96;
             if !term.is_empty() && term.len() <= 96 {
                 result.push(Token {
                     term,
@@ -45,7 +58,7 @@ pub fn tokens(text: &str) -> Vec<Token> {
         }
     }
     finish(text.len(), &mut start);
-    result
+    (result, oversized)
 }
 
 pub fn fields(work: &Work) -> [Vec<&str>; FIELD_COUNT] {

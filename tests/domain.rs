@@ -286,3 +286,41 @@ fn quoted_literals_preserve_colons_and_do_not_become_field_filters() {
         ["toy:alpha", "toy:other"]
     );
 }
+
+#[test]
+fn oversized_query_tokens_cannot_disappear_from_any_search_syntax() {
+    use citation_loom::query::Query;
+    let (mut store, initial, _) = fixture();
+    store.ingest(&initial, None).unwrap();
+    let engine = Engine::build(store.view(None, None).unwrap());
+    // Compatibility decomposition expands each Roman numeral to four ASCII letters.
+    let expanded = "Ⅷ".repeat(25);
+    let raw = "x".repeat(97);
+    let combined = format!("a{}", "\u{301}".repeat(60));
+    for word in [&raw, &expanded, &combined] {
+        for input in [
+            format!("canopy {word}"),
+            format!("{word} canopy"),
+            format!("\"canopy {word}\""),
+            format!("title:\"canopy {word}\""),
+        ] {
+            assert!(
+                Query::parse(&input).is_err(),
+                "oversized search was accepted: {input}"
+            );
+        }
+        for input in [format!("canopy {word}"), format!("{word} canopy")] {
+            assert!(
+                engine
+                    .natural_search(&input, "", Rank::Hybrid, 20, 0)
+                    .is_err(),
+                "oversized natural search was accepted: {input}"
+            );
+        }
+    }
+    assert!(Query::parse(&format!("canopy {}", "x".repeat(96))).is_ok());
+    assert!(Query::parse(&format!("\"canopy {}\"", "Ⅷ".repeat(24))).is_ok());
+    assert!(engine
+        .natural_search("canopy", "", Rank::Hybrid, 20, 0)
+        .is_ok());
+}

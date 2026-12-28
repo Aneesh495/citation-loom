@@ -39,14 +39,14 @@ pub struct Query {
     pub clauses: Vec<Clause>,
 }
 
-fn lex(input: &str) -> Result<Vec<(String, bool)>> {
+fn lex(input: &str) -> Result<Vec<(String, Option<usize>)>> {
     if input.len() > 1_024 {
         return Err(Error::Invalid("query exceeds 1,024 bytes".into()));
     }
     let mut parts = Vec::new();
     let mut part = String::new();
     let mut in_quote = false;
-    let mut quoted = false;
+    let mut quote_at = None;
     let mut closed = false;
     for ch in input.chars() {
         if ch == '"' {
@@ -55,14 +55,16 @@ fn lex(input: &str) -> Result<Vec<(String, bool)>> {
                     "quote must start a term or field value".into(),
                 ));
             }
+            if !in_quote {
+                quote_at = Some(part.len());
+            }
             in_quote = !in_quote;
-            quoted = true;
             closed = !in_quote;
         } else if ch.is_whitespace() && !in_quote {
-            if !part.is_empty() || quoted {
-                parts.push((std::mem::take(&mut part), quoted));
+            if !part.is_empty() || quote_at.is_some() {
+                parts.push((std::mem::take(&mut part), quote_at));
             }
-            quoted = false;
+            quote_at = None;
             closed = false;
         } else {
             if closed {
@@ -76,8 +78,8 @@ fn lex(input: &str) -> Result<Vec<(String, bool)>> {
     if in_quote {
         return Err(Error::Invalid("unterminated quote".into()));
     }
-    if !part.is_empty() || quoted {
-        parts.push((part, quoted));
+    if !part.is_empty() || quote_at.is_some() {
+        parts.push((part, quote_at));
     }
     if parts.len() > 40 {
         return Err(Error::Invalid("query exceeds 40 lexical parts".into()));
@@ -135,7 +137,6 @@ fn atom(value: &str, quoted: bool) -> Result<Option<Atom>> {
                 "doi" => return Ok(Some(Atom::Doi(paper_id(&format!("doi:{value}"))?))),
                 "cites" => return Ok(Some(Atom::Cites(paper_id(value)?))),
                 "citedby" => return Ok(Some(Atom::CitedBy(paper_id(value)?))),
-                _ if quoted => {}
                 _ => return Err(Error::Invalid(format!("unknown operator {prefix}"))),
             }
         }
@@ -278,7 +279,8 @@ impl Query {
         let parts = lex(input)?;
         let mut clauses: Vec<Clause> = Vec::new();
         let mut join = None;
-        for (raw, quoted) in parts {
+        for (raw, quote_at) in parts {
+            let quoted = quote_at.is_some();
             if !quoted && (raw == "OR" || raw == "AND") {
                 if clauses.is_empty() || join.is_some() {
                     return Err(Error::Invalid("operator needs a term on both sides".into()));
@@ -286,19 +288,17 @@ impl Query {
                 join = Some(raw == "OR");
                 continue;
             }
-            let (negative, value) = raw
-                .strip_prefix('-')
-                .map_or((false, raw.as_str()), |s| (true, s));
-            let atom = if quoted
-                && !value.starts_with("title:")
-                && !value.starts_with("text:")
-                && ![
-                    "author:", "venue:", "subject:", "source:", "kind:", "doi:", "cites:",
-                    "citedby:",
-                ]
-                .iter()
-                .any(|p| value.starts_with(p))
-            {
+            // A leading minus is syntax only outside the opening quote.
+            // Likewise a colon inside a complete quoted literal is text,
+            // never an operator prefix.
+            let (negative, value) = if quote_at == Some(0) {
+                (false, raw.as_str())
+            } else {
+                raw.strip_prefix('-')
+                    .map_or((false, raw.as_str()), |s| (true, s))
+            };
+            let literal_quoted = quote_at == Some(usize::from(negative));
+            let atom = if literal_quoted {
                 if value
                     .split(|c: char| !c.is_alphanumeric())
                     .any(|word| word.len() > 96)

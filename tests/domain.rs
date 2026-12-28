@@ -254,7 +254,6 @@ fn natural_questions_allow_unmatched_words_and_keep_explicit_filters() {
     assert!(discover("year:2019").is_empty());
 }
 
-
 #[test]
 fn quoted_literals_preserve_colons_and_do_not_become_field_filters() {
     use citation_loom::query::{Atom, Query};

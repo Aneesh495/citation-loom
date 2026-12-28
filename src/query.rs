@@ -143,8 +143,8 @@ fn atom(value: &str, quoted: bool) -> Result<Option<Atom>> {
     }
     let expand = !quoted && field.is_none() && text.starts_with('~');
     let text = if expand { &text[1..] } else { text };
-    let spans = query_tokens(text)
-        .ok_or_else(|| Error::Invalid("search term exceeds 96 bytes".into()))?;
+    let spans =
+        query_tokens(text).ok_or_else(|| Error::Invalid("search term exceeds 96 bytes".into()))?;
     if spans
         .iter()
         .enumerate()

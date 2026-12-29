@@ -117,10 +117,15 @@ fn pair(left: &Member, right: &Member, strong: bool) -> Candidate {
         .first()
         .zip(right.record.authors.first())
         .is_some_and(|(a, b)| {
-            a.id.as_ref()
-                .zip(b.id.as_ref())
-                .is_some_and(|(a, b)| a == b)
-                || normalized(&a.name) == normalized(&b.name)
+            let left_id = a.id.as_deref().map(str::trim).filter(|id| !id.is_empty());
+            let right_id = b.id.as_deref().map(str::trim).filter(|id| !id.is_empty());
+            match (left_id, right_id) {
+                (Some(left), Some(right)) => left == right,
+                _ => {
+                    let left = normalized(&a.name);
+                    !left.is_empty() && left == normalized(&b.name)
+                }
+            }
         });
     if same_author {
         log_odds += 1.8;

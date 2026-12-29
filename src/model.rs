@@ -195,13 +195,10 @@ pub fn doi_id(value: &str) -> Option<String> {
         .or_else(|| value.strip_prefix("doi:"))
         .unwrap_or(&value);
     let (prefix, suffix) = value.split_once('/')?;
-    if !prefix
-        .strip_prefix("10.")
-        .is_some_and(|s| {
-            s.split('.')
-                .all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit()))
-        })
-        || suffix.is_empty()
+    if !prefix.strip_prefix("10.").is_some_and(|s| {
+        s.split('.')
+            .all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit()))
+    }) || suffix.is_empty()
         || value.len() > 240
         || !suffix
             .bytes()

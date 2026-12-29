@@ -324,3 +324,43 @@ fn oversized_query_tokens_cannot_disappear_from_any_search_syntax() {
         .natural_search("canopy", "", Rank::Hybrid, 20, 0)
         .is_ok());
 }
+
+#[test]
+fn doi_prefix_components_are_nonempty_and_short_registrants_are_preserved() {
+    use citation_loom::model::{canonical_id, doi_id};
+    use citation_loom::query::Query;
+
+    for invalid in [
+        "10..../a",
+        "10..1234/a",
+        "10.1000../a",
+        "10.1000./a",
+        "10.1000..12/a",
+    ] {
+        assert_eq!(doi_id(invalid), None, "{invalid}");
+        assert_eq!(canonical_id(&format!("doi:{invalid}")), None);
+        assert!(Query::parse(&format!("doi:{invalid}")).is_err());
+    }
+    for valid in ["10.23/Example", "10.1000.10/Example", "10.1000/Example"] {
+        assert_eq!(
+            doi_id(valid),
+            Some(format!("doi:{}", valid.to_ascii_lowercase()))
+        );
+    }
+}
+
+#[test]
+fn malformed_doi_aliases_do_not_enter_identity_clusters() {
+    use citation_loom::model::Operation;
+
+    let (_, mut initial, _) = fixture();
+    let event = initial
+        .iter_mut()
+        .find(|event| matches!(&event.operation, Operation::Upsert(_)))
+        .unwrap();
+    assert!(event.validate().is_ok());
+    if let Operation::Upsert(record) = &mut event.operation {
+        record.aliases.push("doi:10..../unregistered".into());
+    }
+    assert!(event.validate().is_err());
+}

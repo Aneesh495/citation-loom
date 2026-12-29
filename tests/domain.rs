@@ -364,3 +364,55 @@ fn malformed_doi_aliases_do_not_enter_identity_clusters() {
     }
     assert!(event.validate().is_err());
 }
+
+#[test]
+fn first_author_evidence_does_not_conflate_distinct_explicit_identifiers() {
+    use citation_loom::model::{Author, Operation};
+
+    let (mut store, initial, _) = fixture();
+    let mut events = Vec::new();
+    for (key, name, id) in [
+        (
+            "toy:identity-a",
+            "Alex Lee",
+            Some("https://orcid.org/0000-0001-0000-0001"),
+        ),
+        (
+            "toy:identity-b",
+            "Alex Lee",
+            Some("https://orcid.org/0000-0002-0000-0002"),
+        ),
+        (
+            "toy:identity-c",
+            "A. Lee",
+            Some("https://orcid.org/0000-0001-0000-0001"),
+        ),
+        ("toy:identity-d", "Alex Lee", None),
+    ] {
+        let mut event = initial[0].clone();
+        event.key = key.into();
+        if let Operation::Upsert(record) = &mut event.operation {
+            record.aliases.clear();
+            record.title = "River delta temperature observations".into();
+            record.authors = vec![Author {
+                name: name.into(),
+                id: id.map(str::to_owned),
+            }];
+        }
+        events.push(event);
+    }
+    store.ingest(&events, None).unwrap();
+    let engine = Engine::build(store.view(None, None).unwrap());
+    let candidates = engine.candidates("toy:identity-a").unwrap();
+    let candidate = |key: &str| candidates.iter().find(|c| c.right == key).unwrap();
+    let has_author = |key: &str| {
+        candidate(key)
+            .signals
+            .iter()
+            .any(|s| s == "matching first author")
+    };
+    assert!(!has_author("toy:identity-b"));
+    assert!(has_author("toy:identity-c"));
+    assert!(has_author("toy:identity-d"));
+    assert!(candidate("toy:identity-b").confidence < candidate("toy:identity-c").confidence);
+}

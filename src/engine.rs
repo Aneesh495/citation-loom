@@ -177,6 +177,33 @@ pub struct Engine {
     reference_year: u16,
 }
 
+// A matching phrase has the same offset from every term. Anchor on the
+// shortest positional list within this document/field, not necessarily the
+// first word. Count candidate positions for deterministic work controls.
+fn phrase_matches(postings: &[&Posting], field: usize) -> (bool, usize) {
+    let (anchor, lead) = postings
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, p)| p.positions[field].len())
+        .expect("phrase has terms");
+    let mut visits = 0;
+    for &position in &lead.positions[field] {
+        visits += 1;
+        let Some(start) = position.checked_sub(anchor as u32) else {
+            continue;
+        };
+        if postings.iter().enumerate().all(|(offset, p)| {
+            offset == anchor
+                || start
+                    .checked_add(offset as u32)
+                    .is_some_and(|required| p.positions[field].binary_search(&required).is_ok())
+        }) {
+            return (true, visits);
+        }
+    }
+    (false, visits)
+}
+
 impl Engine {
     pub fn build(view: View) -> Self {
         Self::refresh(view, None).0
@@ -438,16 +465,7 @@ impl Engine {
             }
             if phrase
                 && terms.len() > 1
-                && !(0..FIELD_COUNT).any(|i| {
-                    enabled[i]
-                        && postings[0].positions[i].iter().any(|&start| {
-                            postings.iter().enumerate().skip(1).all(|(offset, p)| {
-                                p.positions[i]
-                                    .binary_search(&(start + offset as u32))
-                                    .is_ok()
-                            })
-                        })
-                })
+                && !(0..FIELD_COUNT).any(|i| enabled[i] && phrase_matches(&postings, i).0)
             {
                 continue;
             }
@@ -868,4 +886,72 @@ pub fn bibtex(works: impl IntoIterator<Item = impl std::borrow::Borrow<Work>>) -
         );
     }
     items.into_values().collect::<Vec<_>>().join("\n")
+}
+
+#[cfg(test)]
+mod phrase_work_tests {
+    use super::*;
+
+    fn posting(values: Vec<u32>) -> Posting {
+        let mut positions = std::array::from_fn(|_| Vec::new());
+        positions[TITLE] = values;
+        Posting { doc: 0, positions }
+    }
+
+    fn literal(postings: &[&Posting], field: usize) -> (bool, usize) {
+        let mut visits = 0;
+        for &start in &postings[0].positions[field] {
+            visits += 1;
+            if postings.iter().enumerate().skip(1).all(|(offset, p)| {
+                start
+                    .checked_add(offset as u32)
+                    .is_some_and(|at| p.positions[field].binary_search(&at).is_ok())
+            }) {
+                return (true, visits);
+            }
+        }
+        (false, visits)
+    }
+
+    #[test]
+    fn rare_position_anchor_matches_literal_phrase_masks() {
+        let inputs: Vec<_> = (0..16u32)
+            .map(|mask| posting((0..4u32).filter(|&i| mask & (1 << i) != 0).collect()))
+            .collect();
+        let mut checked = 0;
+        for a in &inputs {
+            for b in &inputs {
+                for c in &inputs {
+                    let ps = [a, b, c];
+                    assert_eq!(phrase_matches(&ps, TITLE).0, literal(&ps, TITLE).0);
+                    assert!(!phrase_matches(&ps, TEXT).0);
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(checked, 4096);
+
+        // Offset arithmetic must not wrap when the anchor occurs too early.
+        let a = posting(vec![0, u32::MAX - 1, u32::MAX]);
+        let b = posting(vec![0, u32::MAX]);
+        let c = posting(vec![0]);
+        assert!(!phrase_matches(&[&a, &b, &c], TITLE).0);
+        assert!(phrase_matches(&[&a, &b], TITLE).0);
+    }
+
+    #[test]
+    fn rare_late_word_reduces_candidate_position_visits() {
+        let a = posting((0..4096).collect());
+        let b = posting((1..4097).collect());
+        let absent = posting(vec![10000, 20000]);
+        let ps = [&a, &b, &absent];
+        assert_eq!(literal(&ps, TITLE), (false, 4096));
+        assert_eq!(phrase_matches(&ps, TITLE), (false, 2));
+
+        let present = posting(vec![4097]);
+        let ps = [&a, &b, &present];
+        assert_eq!(literal(&ps, TITLE), (true, 4096));
+        assert_eq!(phrase_matches(&ps, TITLE), (true, 1));
+        println!("phrase starts: absent 4096 -> 2; late match 4096 -> 1");
+    }
 }

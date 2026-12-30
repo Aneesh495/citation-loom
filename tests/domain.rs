@@ -416,3 +416,17 @@ fn first_author_evidence_does_not_conflate_distinct_explicit_identifiers() {
     assert!(has_author("toy:identity-d"));
     assert!(candidate("toy:identity-b").confidence < candidate("toy:identity-c").confidence);
 }
+
+#[test]
+fn phrase_with_a_rare_last_word_uses_exact_order_in_search() {
+    let (mut store, mut initial, _) = fixture();
+    if let citation_loom::model::Operation::Upsert(record) = &mut initial[0].operation {
+        record.title = format!("{} deltaend", "zenith ".repeat(40));
+    } else {
+        unreachable!();
+    }
+    store.ingest(&initial, None).unwrap();
+    let engine = Engine::build(store.view(None, None).unwrap());
+    assert_eq!(hits(&engine, r#"title:"zenith deltaend""#), ["toy:alpha"]);
+    assert!(hits(&engine, r#"title:"deltaend zenith""#).is_empty());
+}
